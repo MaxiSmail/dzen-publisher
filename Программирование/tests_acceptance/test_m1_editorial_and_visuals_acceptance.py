@@ -324,7 +324,7 @@ def test_editorial_critic_and_validator_revision_across_channels(tmp_path: Path)
         "Практический запуск acme-ai/mcp-workflow-cli в Python\n\n"
         + ("Инструмент acme-ai/mcp-workflow-cli помогает разделять парсинг и LLM-шаги с проверкой JSON-схемы на каждом этапе. " * 12)
         + "\n\nПромпт:\n  Роль: инженер автоматизации.\n  Задача: проверь структуру ответа по схеме и верни список ошибок.\n\n"
-        "Каталог шаблонов и бот выдачи паков: https://t.me/neuro_tech2026_bot?start=prompts2026"
+        "Каталог шаблонов и бот выдачи паков: https://t.me/OtchetDzenBot?start=prompts2026"
     )
     vk_step = {"editor_calls": 0}
 
@@ -383,7 +383,7 @@ def test_validator_rejects_all_r1_r5_violations_deterministically(monkeypatch: p
             assemble_telegram_caption(
                 body_q,
                 source_url="https://example.com/post",
-                cta_html='⚡ <a href="https://t.me/neuro_tech2026">НейроСети 2026</a> | 🎁 <a href="https://t.me/neuro_tech2026_bot?start=prompts2026">Промпты</a>',
+                cta_html='⚡ <a href="https://t.me/neuro_tech2026">НейроСети 2026</a> | 🎁 <a href="https://t.me/OtchetDzenBot?start=prompts2026">Промпты</a>',
             )
             if ch == ChannelType.TELEGRAM
             else body_q
@@ -413,7 +413,7 @@ def test_validator_rejects_all_r1_r5_violations_deterministically(monkeypatch: p
     safe_caption = assemble_telegram_caption(
         overflow_body,
         source_url="https://example.com/docs?v=2&ref=tg",
-        cta_html='⚡ <a href="https://t.me/neuro_tech2026">НейроСети 2026</a> | 🎁 <a href="https://t.me/neuro_tech2026_bot?start=prompts2026">Промпты</a>',
+        cta_html='⚡ <a href="https://t.me/neuro_tech2026">НейроСети 2026</a> | 🎁 <a href="https://t.me/OtchetDzenBot?start=prompts2026">Промпты</a>',
         max_len=1024,
     )
     assert len(safe_caption) <= 1024

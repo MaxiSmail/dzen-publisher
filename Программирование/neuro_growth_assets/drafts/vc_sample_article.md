@@ -30,5 +30,6 @@
 ## Материалы и шаблоны к статье
 
 - Открытый каталог промптов и схем: https://github.com/MaxiSmail/neuro-prompts-catalog
+- Бот выдачи 4 промпт-паков в Telegram: [@OtchetDzenBot](https://t.me/OtchetDzenBot?start=prompts2026)
 - Практические разборы инструментов в Telegram: [@neuro_tech2026](https://t.me/neuro_tech2026)
 - Полная серия технических гайдов в Дзене: [НейроСети 2026](https://dzen.ru/neuro_hacks_ai)

@@ -420,7 +420,7 @@ def test_vk_brain_history_migration_archive_handoff_and_video(tmp_path: Path, mo
             "Настройка локальной проверки JSON-ответов модели\n\n"
             + ("Используем Pydantic и детерминированный парсер, чтобы не ловить сбои формата при обработке заявок. " * 11)
             + "\n\nПромпт:\n  Роль: инженер данных.\n  Задача: проверь поля заказа по схеме и выведи JSON.\n\n"
-            "Готовые шаблоны доступны в боте: https://t.me/neuro_tech2026_bot?start=prompts2026"
+            "Готовые шаблоны доступны в боте: https://t.me/OtchetDzenBot?start=prompts2026"
         )
 
         def fake_llm(model: str, sys_p: str, usr_p: str) -> str:
@@ -579,3 +579,39 @@ def test_github_workflows_compliance_and_cadence() -> None:
     assert "ffmpeg" in dzen_raw
     assert "topic_memory.json" in dzen_raw
     assert "archive/*.json" in dzen_raw
+
+
+def test_zero_stale_lead_bot_username_across_ecosystem() -> None:
+    """Verify zero stale bot username or template bot-username placeholders remain across M1/M2/M3/workflows/tests."""
+    stale_bot = "neuro_tech2026" + "_bot"
+    stale_placeholder = "[BOT_" + "USERNAME]"
+    roots = [
+        PROGRAMMING_DIR / "neuro_core",
+        PROGRAMMING_DIR / "neuro_tg_bot_worker",
+        PROGRAMMING_DIR / "neuro_prompts_catalog",
+        PROGRAMMING_DIR / "neuro_growth_assets",
+        REPO_ROOT / ".agents" / "skills" / "dzen_publisher",
+        PROGRAMMING_DIR / "Проект Автопостинг Telegram",
+        PROGRAMMING_DIR / "Проект Автопостинг VK",
+        WORKFLOWS_DIR,
+        PROGRAMMING_DIR / "tests_channels",
+        TESTS_DIR,
+    ]
+    for root in roots:
+        assert root.is_dir(), f"Missing root: {root}"
+        for fpath in root.rglob("*"):
+            if not fpath.is_file():
+                continue
+            if any(
+                part in {"__pycache__", ".pytest_cache", "node_modules", ".wrangler", ".venv", ".chrome_profile"}
+                for part in fpath.parts
+            ):
+                continue
+            if fpath.name == ".env" or fpath.suffix.lower() in {".log", ".png", ".jpg", ".mp4", ".pyc", ".db"}:
+                continue
+            if fpath.suffix.lower() not in {".py", ".mjs", ".js", ".json", ".md", ".yml", ".yaml", ".toml", ".txt", ".example"}:
+                continue
+            text = fpath.read_text(encoding="utf-8", errors="replace")
+            assert stale_bot not in text, f"Stale bot username found in {fpath}"
+            assert stale_placeholder not in text, f"Stale placeholder found in {fpath}"
+

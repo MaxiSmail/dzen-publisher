@@ -17,6 +17,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_DRAFTS_DIR = SCRIPT_DIR / "drafts"
 
 TG_CHANNEL_URL = "https://t.me/neuro_tech2026"
+BOT_DEEP_LINK = "https://t.me/OtchetDzenBot?start=prompts2026"
 DZEN_CHANNEL_URL = "https://dzen.ru/neuro_hacks_ai"
 GITHUB_CATALOG_URL = "https://github.com/MaxiSmail/neuro-prompts-catalog"
 
@@ -339,6 +340,7 @@ def build_vc_draft(article_data: dict[str, Any]) -> str:
             "## Материалы и шаблоны к статье",
             "",
             f"- Открытый каталог промптов и схем: {GITHUB_CATALOG_URL}",
+            f"- Бот выдачи 4 промпт-паков в Telegram: [@OtchetDzenBot]({BOT_DEEP_LINK})",
             f"- Практические разборы инструментов в Telegram: [@neuro_tech2026]({TG_CHANNEL_URL})",
             f"- Полная серия технических гайдов в Дзене: [НейроСети 2026]({DZEN_CHANNEL_URL})",
             "",
@@ -388,6 +390,7 @@ def build_habr_draft(article_data: dict[str, Any]) -> str:
             "## Полезные ссылки",
             "",
             f"- Репозиторий с воспроизводимыми промпт-шаблонами: [MaxiSmail/neuro-prompts-catalog]({GITHUB_CATALOG_URL})",
+            f"- Автоматическая выдача промпт-паков в Telegram: [@OtchetDzenBot]({BOT_DEEP_LINK})",
             f"- Технические заметки и разборы новых моделей: [@neuro_tech2026]({TG_CHANNEL_URL})",
             f"- Расширенные разборы архитектур и пайплайнов: [dzen.ru/neuro_hacks_ai]({DZEN_CHANNEL_URL})",
             "",

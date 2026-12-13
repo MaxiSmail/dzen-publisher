@@ -36,7 +36,7 @@
 2. Системные промпты без воды — шаблоны для ревью кода, разбора метрик, ТЗ и фактчекинга.
 3. Разборы свежих релизов моделей с честными ограничениями и тестами.
 
-Дополнительно открыт публичный каталог промптов на GitHub (github.com/MaxiSmail/neuro-prompts-catalog) и бесплатный Telegram-бот выдачи тематических паков (@neuro_tech2026).
+Дополнительно открыт публичный каталог промптов на GitHub (github.com/MaxiSmail/neuro-prompts-catalog) и бесплатный Telegram-бот выдачи тематических паков @OtchetDzenBot (https://t.me/OtchetDzenBot?start=prompts2026) для подписчиков канала @neuro_tech2026.
 
 Сообщество ВКонтакте: https://vk.com/neuro_tech2026
 ```

@@ -1,6 +1,9 @@
 # Telegram-бот выдачи лид-магнитов «НейроСети 2026» (Cloudflare Workers)
 
-Бесплатный 24/7 Telegram-бот на Cloudflare Workers для канала [@neuro_tech2026](https://t.me/neuro_tech2026). Проверяет подписку на канал через `getChatMember` и автоматически выдаёт практические наборы промптов из публичного каталога [MaxiSmail/neuro-prompts-catalog](https://github.com/MaxiSmail/neuro-prompts-catalog).
+Бесплатный 24/7 Telegram-бот [@OtchetDzenBot](https://t.me/OtchetDzenBot?start=prompts2026) на Cloudflare Workers для канала [@neuro_tech2026](https://t.me/neuro_tech2026). Проверяет подписку на канал через `getChatMember` и автоматически выдаёт практические наборы промптов из публичного каталога [MaxiSmail/neuro-prompts-catalog](https://github.com/MaxiSmail/neuro-prompts-catalog).
+
+- **Рабочий бот в Telegram:** [@OtchetDzenBot](https://t.me/OtchetDzenBot?start=prompts2026)
+- **Развёрнутый Cloudflare Worker:** `https://neuro-tech2026-bot.maksimeryshev609.workers.dev` (`GET /health`, `POST /webhook`)
 
 ## Возможности
 

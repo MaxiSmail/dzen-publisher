@@ -63,12 +63,12 @@ def test_empty_telegram_lead_bot_username_falls_back(monkeypatch) -> None:
     try:
         monkeypatch.setenv("TELEGRAM_LEAD_BOT_USERNAME", "")
         importlib.reload(config_shared)
-        assert config_shared.TELEGRAM_LEAD_BOT_USERNAME == "neuro_tech2026_bot"
-        assert config_shared.TELEGRAM_LEAD_BOT_URL == "https://t.me/neuro_tech2026_bot?start=prompts2026"
+        assert config_shared.TELEGRAM_LEAD_BOT_USERNAME == "OtchetDzenBot"
+        assert config_shared.TELEGRAM_LEAD_BOT_URL == "https://t.me/OtchetDzenBot?start=prompts2026"
 
         monkeypatch.setenv("TELEGRAM_LEAD_BOT_USERNAME", "   @  ")
         importlib.reload(config_shared)
-        assert config_shared.TELEGRAM_LEAD_BOT_USERNAME == "neuro_tech2026_bot"
+        assert config_shared.TELEGRAM_LEAD_BOT_USERNAME == "OtchetDzenBot"
 
         monkeypatch.setenv("TELEGRAM_LEAD_BOT_USERNAME", "@custom_neuro_bot")
         importlib.reload(config_shared)

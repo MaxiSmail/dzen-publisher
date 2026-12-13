@@ -109,8 +109,8 @@ def test_empty_lead_bot_username_falls_back_cleanly(monkeypatch):
     for scripts_dir in (TG_SCRIPTS, VK_SCRIPTS, DZEN_SCRIPTS):
         with ChannelContext(scripts_dir) as ctx:
             cfg = importlib.reload(ctx.import_mod("config"))
-            assert cfg.BOT_USERNAME == "neuro_tech2026_bot"
+            assert cfg.BOT_USERNAME == "OtchetDzenBot"
             if hasattr(cfg, "LEAD_BOT_URL"):
-                assert cfg.LEAD_BOT_URL == "https://t.me/neuro_tech2026_bot?start=prompts2026"
+                assert cfg.LEAD_BOT_URL == "https://t.me/OtchetDzenBot?start=prompts2026"
             if hasattr(cfg, "TELEGRAM_LEAD_BOT_URL"):
-                assert cfg.TELEGRAM_LEAD_BOT_URL == "https://t.me/neuro_tech2026_bot?start=prompts2026"
+                assert cfg.TELEGRAM_LEAD_BOT_URL == "https://t.me/OtchetDzenBot?start=prompts2026"

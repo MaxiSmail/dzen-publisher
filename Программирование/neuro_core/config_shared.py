@@ -51,7 +51,7 @@ GITHUB_CATALOG_URL: str = "https://github.com/MaxiSmail/neuro-prompts-catalog"
 
 # Lead-magnet bot username can be overridden via env (empty/whitespace falls back cleanly)
 TELEGRAM_LEAD_BOT_USERNAME: str = (
-    (os.getenv("TELEGRAM_LEAD_BOT_USERNAME") or "").strip().lstrip("@") or "neuro_tech2026_bot"
+    (os.getenv("TELEGRAM_LEAD_BOT_USERNAME") or "").strip().lstrip("@") or "OtchetDzenBot"
 )
 TELEGRAM_LEAD_BOT_URL: str = f"https://t.me/{TELEGRAM_LEAD_BOT_USERNAME}?start=prompts2026"
 

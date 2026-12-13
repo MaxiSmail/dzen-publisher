@@ -35,5 +35,6 @@
 ## Полезные ссылки
 
 - Репозиторий с воспроизводимыми промпт-шаблонами: [MaxiSmail/neuro-prompts-catalog](https://github.com/MaxiSmail/neuro-prompts-catalog)
+- Автоматическая выдача промпт-паков в Telegram: [@OtchetDzenBot](https://t.me/OtchetDzenBot?start=prompts2026)
 - Технические заметки и разборы новых моделей: [@neuro_tech2026](https://t.me/neuro_tech2026)
 - Расширенные разборы архитектур и пайплайнов: [dzen.ru/neuro_hacks_ai](https://dzen.ru/neuro_hacks_ai)

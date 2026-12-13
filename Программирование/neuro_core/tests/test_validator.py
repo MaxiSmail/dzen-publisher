@@ -35,7 +35,7 @@ def test_no_closing_question_and_comment_bait() -> None:
     # Query param '?' inside URL without closing question must still pass
     assert (
         check_no_closing_question(
-            "Итоговый вывод готов.\n\nМатериалы: https://t.me/neuro_tech2026_bot?start=prompts2026\n\n#нейросети"
+            "Итоговый вывод готов.\n\nМатериалы: https://t.me/OtchetDzenBot?start=prompts2026\n\n#нейросети"
         )
         == []
     )

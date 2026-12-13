@@ -64,7 +64,7 @@ def test_editorial_cascade_and_revision_loop(tmp_path: Path, monkeypatch) -> Non
             + ("Разбираем пошаговый пайплайн с read-only доступом и проверкой JSON-схемы аргументов. " * 14)
             + "\n\nПромпт:\n  Вызови read-only инструмент перед ответом и не придумывай цифры.\n\n"
             "Чёткая изоляция прав устраняет риск утечки данных.\n"
-            "Материалы в боте: https://t.me/neuro_tech2026_bot?start=prompts2026"
+            "Материалы в боте: https://t.me/OtchetDzenBot?start=prompts2026"
         )
         return json.dumps(
             {
