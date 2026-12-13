@@ -1,0 +1,1 @@
+{"name":"get_html","description":"Получить HTML содержимое страницы или элемента","parameters":{"properties":{"outerHTML":{"description":"Включить внешний HTML (по умолчанию false)","type":"boolean"},"selector":{"description":"CSS селектор элемента","type":"string"},"tabIndex":{"description":"Индекс вкладки","type":"number"}},"type":"object"}}

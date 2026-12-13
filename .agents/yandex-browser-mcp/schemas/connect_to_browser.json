@@ -1,0 +1,1 @@
+{"name":"connect_to_browser","description":"Подключиться к уже открытому Яндекс Браузеру","parameters":{"properties":{"port":{"description":"Порт для отладки (по умолчанию 9222)","type":"number"}},"type":"object"}}

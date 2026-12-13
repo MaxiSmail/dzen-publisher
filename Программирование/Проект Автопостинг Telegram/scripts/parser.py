@@ -1,25 +1,36 @@
 import json
-import feedparser
-from bs4 import BeautifulSoup
-from typing import Optional, Dict
-import config
+from pathlib import Path
+from typing import Any, Dict, Optional
 
-def load_history() -> list:
-    if config.HISTORY_FILE.exists():
+from bs4 import BeautifulSoup
+
+import config
+from neuro_core.models import ScoutItem
+from neuro_core.scout import Scout
+from neuro_core.topic_memory import TopicMemory
+
+
+def load_history(history_file: Optional[Path] = None) -> list:
+    target = Path(history_file) if history_file else config.HISTORY_FILE
+    if target.exists():
         try:
-            with open(config.HISTORY_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
+            with open(target, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                return data if isinstance(data, list) else []
         except Exception as e:
             print(f"Ошибка чтения истории: {e}")
             return []
     return []
 
-def save_history(history: list):
+
+def save_history(history: list, history_file: Optional[Path] = None) -> None:
+    target = Path(history_file) if history_file else config.HISTORY_FILE
     try:
-        with open(config.HISTORY_FILE, "w", encoding="utf-8") as f:
+        with open(target, "w", encoding="utf-8") as f:
             json.dump(history, f, ensure_ascii=False, indent=2)
     except Exception as e:
         print(f"Ошибка сохранения истории: {e}")
+
 
 def clean_html(raw_html: str) -> str:
     if not raw_html:
@@ -27,37 +38,54 @@ def clean_html(raw_html: str) -> str:
     soup = BeautifulSoup(raw_html, "html.parser")
     return soup.get_text(separator=" ", strip=True)
 
-def fetch_latest_unposted_article() -> Optional[Dict[str, str]]:
-    history = load_history()
-    
-    for feed_url in config.RSS_FEEDS:
-        print(f"Парсинг RSS-ленты: {feed_url}...")
-        try:
-            feed = feedparser.parse(feed_url)
-            for entry in feed.entries:
-                link = entry.get("link", "")
-                if not link or link in history:
-                    continue
-                
-                title = entry.get("title", "")
-                summary_raw = entry.get("summary", "") or entry.get("description", "")
-                content_clean = clean_html(summary_raw)
-                
-                print(f"Найдена свежая статья: '{title}' ({link})")
-                return {
-                    "title": title,
-                    "link": link,
-                    "content": content_clean[:3000] # Берем до 3000 символов
-                }
-        except Exception as e:
-            print(f"Ошибка при парсинге {feed_url}: {e}")
-            
-    print("Новых необработанных статей не найдено.")
-    return None
+
+def _scout_item_to_article_dict(item: ScoutItem) -> Dict[str, Any]:
+    return {
+        "title": item.title,
+        "link": item.url,
+        "content": item.summary or "; ".join(item.facts),
+        "source": item.source,
+        "facts": item.facts,
+        "keywords": item.keywords,
+        "score": item.score,
+        "scout_item": item,
+    }
+
+
+def fetch_latest_unposted_article(
+    *,
+    sources_override: Optional[list[ScoutItem | dict[str, Any]]] = None,
+    topic_memory: Optional[TopicMemory] = None,
+    history_file: Optional[Path] = None,
+    enable_gemini_grounding: bool = False,
+) -> Optional[Dict[str, Any]]:
+    """
+    Отбирает лучший свежий материал через мульти-источниковый neuro_core.Scout
+    (RSS + GitHub + Hacker News + Product Hunt) с фильтрацией по TopicMemory и posted_history.json.
+    """
+    memory = topic_memory or TopicMemory(config.TOPIC_MEMORY_FILE)
+    target_history = Path(history_file) if history_file else config.HISTORY_FILE
+    memory.ingest_legacy_posted_history(target_history, channel="telegram")
+
+    scout = Scout(topic_memory=memory)
+    candidates = scout.discover(
+        limit=5,
+        sources_override=sources_override,
+        enable_gemini_grounding=enable_gemini_grounding,
+        deduplicate=True,
+    )
+    if not candidates:
+        print("Новых необработанных статей не найдено.")
+        return None
+
+    best = candidates[0]
+    print(f"Скаут выбрал лучший материал (score={best.score}, source={best.source}): '{best.title}' ({best.url})")
+    return _scout_item_to_article_dict(best)
+
 
 if __name__ == "__main__":
     article = fetch_latest_unposted_article()
     if article:
-        print("Успех:", article["title"])
+        print("Успех:", article["title"], f"[{article['source']}]")
     else:
         print("Ничего не найдено.")

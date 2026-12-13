@@ -1,125 +1,166 @@
 import json
-import time
 import sys
+from typing import Any, Iterable, Optional
 
-if hasattr(sys.stdout, 'reconfigure'):
-    sys.stdout.reconfigure(encoding='utf-8')
-if hasattr(sys.stderr, 'reconfigure'):
-    sys.stderr.reconfigure(encoding='utf-8')
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8")
 
-from google import genai
-from google.genai import types
-from google.genai.errors import APIError
-from pydantic import BaseModel
-from typing import List, Optional
-import config
+import config  # noqa: E402
+from neuro_core.editorial import EditorialError, EditorialPipeline, LLMCallable  # noqa: E402
+from neuro_core.models import ChannelType, EditorialDraft, ScoutItem  # noqa: E402
+from neuro_core.topic_memory import TopicMemory  # noqa: E402
+from neuro_core.validator import validate_draft  # noqa: E402
 
-class VKPost(BaseModel):
-    title: str
-    formatted_text: str
-    image_prompt: str
-    tags: List[str]
-    poll_question: Optional[str] = None
-    poll_options: Optional[List[str]] = None
 
-def get_gemini_client():
-    if not config.GEMINI_API_KEY:
+def _article_to_scout_item(article_data: dict[str, Any]) -> ScoutItem:
+    existing = article_data.get("scout_item")
+    if isinstance(existing, ScoutItem):
+        return existing
+    title = str(article_data.get("title") or "").strip()
+    link = str(article_data.get("link") or "").strip()
+    content = str(article_data.get("content") or "").strip()
+    facts = list(article_data.get("facts") or [])
+    if not facts and content:
+        facts = [content[:400]]
+    return ScoutItem(
+        title=title,
+        url=link,
+        source=str(article_data.get("source") or "rss:curated"),
+        summary=content[:420],
+        facts=facts,
+        keywords=list(article_data.get("keywords") or []),
+        language="ru",
+    )
+
+
+def draft_to_vk_dict(draft: EditorialDraft) -> dict[str, Any]:
+    return {
+        "title": draft.title,
+        "formatted_text": draft.assembled_text or draft.body,
+        "image_prompt": draft.image_prompt,
+        "tags": draft.tags or ["нейросети", "автоматизация", "промпты"],
+        "poll_question": draft.poll_question or None,
+        "poll_options": draft.poll_options or None,
+        "visuals": [v.model_dump(mode="json") for v in draft.visuals],
+        "source_url": draft.source_url,
+        "topic_key": draft.topic_key,
+        "keywords": draft.keywords,
+        "model_used": draft.model_used,
+    }
+
+
+def _generate_vk_via_core(
+    scout_item: ScoutItem,
+    *,
+    topic_memory: Optional[TopicMemory] = None,
+    llm_fn: Optional[LLMCallable] = None,
+    use_llm_critic: bool = True,
+    exclude_memory_channels: Optional[Iterable[str]] = None,
+) -> dict[str, Any]:
+    if not llm_fn and not config.GEMINI_API_KEY:
         raise ValueError("GEMINI_API_KEY не задан в .env!")
-    return genai.Client(api_key=config.GEMINI_API_KEY)
 
-def generate_post_from_rss(article_data: dict) -> dict:
-    """Генерация уникального утреннего поста для ВК на основе RSS-новости."""
-    client = get_gemini_client()
-    
-    raw_title = article_data.get("title", "")
-    raw_content = article_data.get("content", "")
-    link = article_data.get("link", "")
-    
-    prompt = f"""
-    На основе следующей новости создай глубокий практический пост для ВК.
-    
-    НОВОСТЬ: {raw_title}
-    ОПИСАНИЕ:
-    {raw_content}
-    
-    Требования:
-    1. Перепиши новость, объяснив её практическую важность.
-    2. Обязательно добавь практическую ценность: готовый промпт (выделив его строками с >>>) и пошаговую мини-инструкцию по применению описанной технологии.
-    3. Пост не должен содержать HTML тегов!
-    4. СТРОГО БЕЗ ВОПРОСОВ В КОНЦЕ: КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО писать в конце поста вопросы для читателей, призывы писать в комментариях или делиться мнением. Пост должен заканчиваться выводом, практическим хаком или первоисточником!
-    5. Создай подробный английский промпт (image_prompt) для генератора Nano Banana в стиле Editorial Documentary Photography (Leica M11, 35mm film, мягкий естественный свет, реальные материалы и люди, без 3D, без CGI, без неона, без роботов).
-    """
-    
-    print(f"Запрос к Gemini API для генерации VK-поста из RSS: '{raw_title}'...")
-    res = _generate_with_gemini(client, prompt)
-    if link and link not in res.get("formatted_text", ""):
+    memory = topic_memory or TopicMemory(config.TOPIC_MEMORY_FILE)
+    pipeline = EditorialPipeline(topic_memory=memory, llm_fn=llm_fn)
+
+    try:
+        draft = pipeline.generate(
+            scout_item,
+            ChannelType.VK,
+            use_llm_critic=use_llm_critic,
+            strict_length=True,
+            raise_on_failure=True,
+            exclude_memory_channels=exclude_memory_channels,
+        )
+    except EditorialError as exc:
+        print(f"⚠️ Предупреждение редакции VK ({exc}); выполняем мягкую валидацию...")
+        draft = pipeline.generate(
+            scout_item,
+            ChannelType.VK,
+            use_llm_critic=False,
+            strict_length=False,
+            raise_on_failure=False,
+            exclude_memory_channels=exclude_memory_channels,
+        )
+
+    check = validate_draft(draft, strict_length=False, sanitize=True)
+    if not check.ok:
+        print(f"ℹ️ Замечания валидатора VK: {check.violations}")
+    return draft_to_vk_dict(draft)
+
+
+def generate_post_from_rss(
+    article_data: dict[str, Any],
+    *,
+    topic_memory: Optional[TopicMemory] = None,
+    llm_fn: Optional[LLMCallable] = None,
+    use_llm_critic: bool = True,
+) -> dict[str, Any]:
+    """Генерация практического поста для ВК на основе материала Scout/RSS через neuro_core."""
+    scout_item = _article_to_scout_item(article_data)
+    print(f"Запрос к редакции VK (RSS/Scout): '{scout_item.title}'...")
+    res = _generate_vk_via_core(
+        scout_item,
+        topic_memory=topic_memory,
+        llm_fn=llm_fn,
+        use_llm_critic=use_llm_critic,
+    )
+    link = scout_item.url
+    if link and link not in res["formatted_text"]:
         res["formatted_text"] += f"\n\n🔗 Первоисточник: {link}"
     return res
 
-def adapt_dzen_article_to_vk(dzen_title: str, dzen_content: str) -> dict:
-    """Адаптация длинной статьи из Дзена под формат ВКонтакте (очистка от HTML, форматирование промптов)."""
-    client = get_gemini_client()
-    
-    prompt = f"""
-    Адаптируй следующую статью из нашего Дзен-канала под публикацию на стене ВКонтакте.
-    
-    ЗАГОЛОВОК ДЗЕНА: {dzen_title}
-    СОДЕРЖИМОЕ СТАТЬИ:
-    {dzen_content}
-    
-    Требования к адаптации:
-    1. Очисти текст от всех HTML-тегов.
-    2. Отформатируй все блоки кода и шаблоны промптов текстовыми символами >>> с отступами.
-    3. Сохрани глубокую экспертность, мастер-класс и лид-магниты (CTA).
-    4. СТРОГО БЕЗ ВОПРОСОВ В КОНЦЕ: Не задавай вопросов читателям и не призывай писать в комментариях.
-    5. Создай новый уникальный сюжетный image_prompt на английском языке для Nano Banana (Editorial Documentary Photography, Leica M11, 35mm, мягкий свет, без 3D-графики, без неона и без роботов).
-    """
-    
-    print(f"Запрос к Gemini API для адаптации Дзен-статьи: '{dzen_title}'...")
-    return _generate_with_gemini(client, prompt)
 
-def _generate_with_gemini(client, prompt: str) -> dict:
-    max_attempts = 3
-    for attempt in range(max_attempts):
-        try:
-            response = client.models.generate_content(
-                model='gemini-3.1-flash-lite',
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=config.SYSTEM_INSTRUCTION_VK,
-                    response_mime_type="application/json",
-                    response_schema=VKPost,
-                    temperature=0.7,
-                )
-            )
-            break
-        except APIError as e:
-            if attempt < max_attempts - 1:
-                print(f"Ошибка API ({e.code}). Повтор через 10 секунд...")
-                time.sleep(10)
-            else:
-                raise e
-                
-    try:
-        post_json = json.loads(response.text)
-        # Принудительная защита контекста 2026 года
-        for key in ["title", "formatted_text"]:
-            if key in post_json and isinstance(post_json[key], str):
-                post_json[key] = post_json[key].replace("2024", "2026").replace("2025", "2026")
-        print("Пост успешно сгенерирован ИИ для ВКонтакте!")
-        return post_json
-    except Exception as e:
-        print(f"Ошибка парсинга ответа от Gemini: {e}")
-        print("Сырой ответ:", response.text)
-        raise e
+def adapt_dzen_article_to_vk(
+    dzen_title: str,
+    dzen_content: str,
+    *,
+    dzen_url: str = "",
+    keywords: Optional[list[str]] = None,
+    topic_memory: Optional[TopicMemory] = None,
+    llm_fn: Optional[LLMCallable] = None,
+    use_llm_critic: bool = True,
+) -> dict[str, Any]:
+    """Адаптация статьи из Дзена под формат ВКонтакте (чистый текст, карусель 1080x1080, без HTML/>>>/вопросов)."""
+    clean_body = (
+        dzen_content.replace("[PROMPT]", "Промпт:\n")
+        .replace("[/PROMPT]", "")
+        .replace("## ", "")
+    )
+    facts = [
+        line.strip()
+        for line in clean_body.splitlines()
+        if len(line.strip()) >= 28 and not line.strip().startswith("[[VISUAL_")
+    ][:5]
+    if not facts:
+        facts = [f"Материал Дзен-канала «НейроСети 2026»: {dzen_title}"]
+
+    scout_item = ScoutItem(
+        title=dzen_title,
+        url=dzen_url or "https://dzen.ru/neuro_hacks_ai",
+        source="dzen_archive",
+        summary=clean_body[:420],
+        facts=facts,
+        keywords=keywords or ["нейросети", "дзен", "промпты", "автоматизация"],
+        language="ru",
+    )
+    print(f"Адаптация Дзен-статьи для ВКонтакте: '{dzen_title}'...")
+    return _generate_vk_via_core(
+        scout_item,
+        topic_memory=topic_memory,
+        llm_fn=llm_fn,
+        use_llm_critic=use_llm_critic,
+        exclude_memory_channels={"dzen"},
+    )
+
 
 if __name__ == "__main__":
-    import dotenv
-    dotenv.load_dotenv()
     test_article = {
-        "title": "Вышел новый ИИ-генератор музыки Suno v4",
-        "link": "https://example.com/suno4",
-        "content": "Компания Suno сегодня объявила о выпуске четвертого поколения своего музыкального искусственного интеллекта..."
+        "title": "Локальные ИИ-агенты и MCP в автоматизации рабочих задач",
+        "link": "https://example.com/mcp-agents",
+        "content": "Разбираем практический пайплайн подключения MCP-инструментов к локальному редактору кода.",
     }
     try:
         res = generate_post_from_rss(test_article)

@@ -1,0 +1,1 @@
+{"name":"get_console_logs","description":"Получить логи консоли браузера","parameters":{"properties":{"limit":{"description":"Максимальное количество записей","type":"number"},"tabIndex":{"description":"Индекс вкладки","type":"number"},"type":{"description":"Тип логов (по умолчанию all)","enum":["all","log","warn","error","info"],"type":"string"}},"type":"object"}}

@@ -1,0 +1,1 @@
+{"name":"get_attributes","description":"Получить атрибуты элемента","parameters":{"properties":{"attributes":{"description":"Список атрибутов (если не указан - все)","items":{"type":"string"},"type":"array"},"selector":{"description":"CSS селектор элемента","type":"string"},"tabIndex":{"description":"Индекс вкладки","type":"number"}},"required":["selector"],"type":"object"}}

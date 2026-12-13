@@ -1,0 +1,120 @@
+name: Telegram Lead-Magnet Bot Webhook Setup
+
+on:
+  workflow_dispatch:
+
+jobs:
+  setup-webhook:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install requests
+        run: python -m pip install --upgrade pip && pip install requests
+
+      - name: Verify Worker Health & Configure Telegram Bot Webhook
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          BOT_WEBHOOK_SECRET: ${{ secrets.BOT_WEBHOOK_SECRET }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import sys
+          from pathlib import Path
+          import requests
+
+          token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+          webhook_secret = os.environ.get("BOT_WEBHOOK_SECRET", "").strip()
+          if not token:
+              print("ERROR: TELEGRAM_BOT_TOKEN secret is not configured.")
+              sys.exit(1)
+
+          health_url = "https://neuro-tech2026-bot.maksimeryshev609.workers.dev/health"
+          webhook_url = "https://neuro-tech2026-bot.maksimeryshev609.workers.dev/webhook"
+          target_channel = "@neuro_tech2026"
+          summary_lines = ["## Telegram Lead-Magnet Bot Webhook Setup", ""]
+
+          def tg_call(method: str, payload: dict | None = None) -> dict:
+              api_url = f"https://api.telegram.org/bot{token}/{method}"
+              resp = requests.post(api_url, json=payload or {}, timeout=20)
+              try:
+                  data = resp.json()
+              except Exception:
+                  raise RuntimeError(f"Telegram {method} returned HTTP {resp.status_code} (non-JSON)")
+              return data
+
+          # a) getMe
+          me_data = tg_call("getMe")
+          if not me_data.get("ok"):
+              print(f"ERROR: getMe failed: {me_data.get('description', 'unknown error')}")
+              sys.exit(1)
+          me_res = me_data.get("result") or {}
+          bot_id = me_res.get("id")
+          bot_username = me_res.get("username", "")
+          print(f"Bot getMe OK: @{bot_username} (bot_id={bot_id})")
+          summary_lines.append(f"- **Bot:** `@{bot_username}` (`id={bot_id}`)")
+
+          # b) getChatMember on @neuro_tech2026 (non-fatal if not admin yet)
+          try:
+              cm_data = tg_call("getChatMember", {"chat_id": target_channel, "user_id": bot_id})
+              if cm_data.get("ok"):
+                  cm_status = (cm_data.get("result") or {}).get("status", "unknown")
+                  print(f"Channel membership ({target_channel}): status={cm_status}")
+                  summary_lines.append(f"- **Channel `{target_channel}` status:** `{cm_status}`")
+              else:
+                  cm_err = cm_data.get("description", "unknown error")
+                  print(f"WARNING: getChatMember({target_channel}) returned: {cm_err}")
+                  summary_lines.append(f"- **Channel `{target_channel}` status:** warning (`{cm_err}`)")
+          except Exception as exc:
+              print(f"WARNING: getChatMember({target_channel}) failed: {exc}")
+              summary_lines.append(f"- **Channel `{target_channel}` status:** error checking membership")
+
+          # c) Worker /health check
+          health_resp = requests.get(health_url, timeout=20)
+          if health_resp.status_code != 200:
+              print(f"ERROR: Worker /health returned HTTP {health_resp.status_code}")
+              sys.exit(1)
+          print(f"Worker healthcheck OK: {health_url} -> {health_resp.status_code}")
+          summary_lines.append(f"- **Worker `/health`:** `200 OK`")
+
+          # d) setWebhook + getWebhookInfo
+          set_payload: dict = {
+              "url": webhook_url,
+              "allowed_updates": ["message", "callback_query"],
+          }
+          if webhook_secret:
+              set_payload["secret_token"] = webhook_secret
+
+          set_data = tg_call("setWebhook", set_payload)
+          if not set_data.get("ok"):
+              print(f"ERROR: setWebhook failed: {set_data.get('description', 'unknown error')}")
+              sys.exit(1)
+          print(f"setWebhook OK: {webhook_url}")
+
+          info_data = tg_call("getWebhookInfo")
+          if not info_data.get("ok"):
+              print(f"ERROR: getWebhookInfo failed: {info_data.get('description', 'unknown error')}")
+              sys.exit(1)
+          info = info_data.get("result") or {}
+          sanitized_info = {
+              "url": info.get("url", ""),
+              "pending_update_count": info.get("pending_update_count", 0),
+              "allowed_updates": info.get("allowed_updates", []),
+              "last_error_message": info.get("last_error_message", ""),
+          }
+          print("getWebhookInfo:", json.dumps(sanitized_info, ensure_ascii=False))
+          summary_lines.append(f"- **Webhook URL:** `{sanitized_info['url']}`")
+          summary_lines.append(f"- **Pending updates:** `{sanitized_info['pending_update_count']}`")
+          summary_lines.append(f"- **Allowed updates:** `{sanitized_info['allowed_updates']}`")
+          if sanitized_info["last_error_message"]:
+              summary_lines.append(f"- **Last error:** `{sanitized_info['last_error_message']}`")
+
+          step_summary = os.environ.get("GITHUB_STEP_SUMMARY", "").strip()
+          if step_summary:
+              Path(step_summary).write_text("\n".join(summary_lines) + "\n", encoding="utf-8")
+          PY

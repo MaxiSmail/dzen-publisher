@@ -1,0 +1,64 @@
+{
+  "version": "2026.1.0",
+  "brand": "НейроСети 2026",
+  "repository": "https://github.com/MaxiSmail/neuro-prompts-catalog",
+  "channels": {
+    "telegram": "https://t.me/neuro_tech2026",
+    "vk": "https://vk.com/neuro_tech2026",
+    "dzen": "https://dzen.ru/neuro_hacks_ai"
+  },
+  "default_pack_id": "prompts2026",
+  "packs": [
+    {
+      "id": "prompts2026",
+      "title": "Базовый комплект «НейроСети 2026» (4 пака + быстрый старт)",
+      "short_label": "Весь комплект 2026",
+      "category": "bundle",
+      "file_path": "README.md",
+      "attachment_name": "neuro-tech2026-quickstart.md",
+      "summary": "Сводная шпаргалка по всем 4 направлениям: ИИ-агенты, разработка, бизнес-аналитика и редакция контента.",
+      "prompts_count": 20
+    },
+    {
+      "id": "automation_agents",
+      "title": "Пак 01: ИИ-агенты и автоматизация (n8n, API, Python)",
+      "short_label": "01. Агенты и автоматизация",
+      "category": "automation",
+      "file_path": "packs/01-automation-agents.md",
+      "attachment_name": "01-automation-agents.md",
+      "summary": "Промпты и архитектурные шаблоны для проектирования пайплайнов: маршрутизация запросов, строгий JSON, retry-логика и разбор логов.",
+      "prompts_count": 5
+    },
+    {
+      "id": "coding_pack",
+      "title": "Пак 02: Разработка, архитектура и код-ревью",
+      "short_label": "02. Код и архитектура",
+      "category": "engineering",
+      "file_path": "packs/02-coding-architecture.md",
+      "attachment_name": "02-coding-architecture.md",
+      "summary": "Шаблоны для проектирования модулей, поиска багов, генерации edge-case тестов и безопасного рефакторинга.",
+      "prompts_count": 5
+    },
+    {
+      "id": "business_pack",
+      "title": "Пак 03: Бизнес-аналитика, КП и процессы",
+      "short_label": "03. Бизнес и аналитика",
+      "short_label_short": "Бизнес",
+      "category": "business",
+      "file_path": "packs/03-business-analytics.md",
+      "attachment_name": "03-business-analytics.md",
+      "summary": "Прикладные промпты для коммерческих предложений, разбора таблиц метрик, аудита узких мест и ТЗ подрядчикам.",
+      "prompts_count": 5
+    },
+    {
+      "id": "content_pack",
+      "title": "Пак 04: Экспертная редакция и фактчекинг",
+      "short_label": "04. Контент и редакция",
+      "category": "editorial",
+      "file_path": "packs/04-content-editorial.md",
+      "attachment_name": "04-content-editorial.md",
+      "summary": "Промпты для превращения сырых заметок и исследований в плотные экспертные разборы без штампов и выдуманных цифр.",
+      "prompts_count": 5
+    }
+  ]
+}

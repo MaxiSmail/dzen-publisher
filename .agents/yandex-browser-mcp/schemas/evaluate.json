@@ -1,0 +1,1 @@
+{"name":"evaluate","description":"Выполнить JavaScript код в указанной вкладке","parameters":{"properties":{"script":{"description":"JavaScript код для выполнения","type":"string"},"tabIndex":{"description":"Индекс вкладки (необязательно)","type":"number"}},"required":["script"],"type":"object"}}

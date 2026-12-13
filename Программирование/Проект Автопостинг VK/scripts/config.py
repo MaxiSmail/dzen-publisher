@@ -1,65 +1,74 @@
 import os
+import sys
 from pathlib import Path
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent
-load_dotenv(BASE_DIR / '.env')
+PROGRAMMING_DIR = Path(__file__).resolve().parents[2]
+if str(PROGRAMMING_DIR) not in sys.path:
+    sys.path.insert(0, str(PROGRAMMING_DIR))
+
+load_dotenv(BASE_DIR / ".env")
 load_dotenv()
+
+from neuro_core.config_shared import (  # noqa: E402
+    BRAND_NAME,
+    CURATED_AI_RSS_FEEDS,
+    DEFAULT_TOPIC_MEMORY_PATH,
+    DZEN_RSS_URL,
+    REPO_ROOT,
+    TELEGRAM_ADMIN_CHAT_ID_DEFAULT,
+    TELEGRAM_CHANNEL,
+    TELEGRAM_LEAD_BOT_USERNAME,
+    VK_GROUP_ID_DEFAULT,
+    VK_HANDLE,
+)
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 VK_ACCESS_TOKEN = os.getenv("VK_ACCESS_TOKEN")
 VK_USER_TOKEN = os.getenv("VK_USER_TOKEN")
-VK_GROUP_ID = os.getenv("VK_GROUP_ID")
+VK_GROUP_ID = os.getenv("VK_GROUP_ID") or VK_GROUP_ID_DEFAULT
 HF_TOKEN = os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACE_TOKEN")
 CF_ACCOUNT_ID = os.getenv("CF_ACCOUNT_ID") or os.getenv("CLOUDFLARE_ACCOUNT_ID")
 CF_API_TOKEN = os.getenv("CF_API_TOKEN") or os.getenv("CLOUDFLARE_API_TOKEN")
 
-DZEN_CHANNEL_RSS = "https://dzen.ru/rss/id/623c51ed88b1104ddc4eb738"
+# Telegram-уведомления об ошибках авторизации VK (Error 27 / Error 5)
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
+TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
+TELEGRAM_ADMIN_CHAT_ID = os.getenv("TELEGRAM_ADMIN_CHAT_ID") or TELEGRAM_ADMIN_CHAT_ID_DEFAULT
+BOT_USERNAME = (
+    os.getenv("TELEGRAM_LEAD_BOT_USERNAME") or TELEGRAM_LEAD_BOT_USERNAME or "neuro_tech2026_bot"
+).strip().lstrip("@") or "neuro_tech2026_bot"
+TELEGRAM_LEAD_BOT_URL = f"https://t.me/{BOT_USERNAME}?start=prompts2026"
 
-# Список RSS-лент для уникального утреннего контента VK
-RSS_FEEDS = [
-    "https://habr.com/ru/rss/hub/artificial_intelligence/all/?fl=ru",
-    "https://techcrunch.com/category/artificial-intelligence/feed/",
-    "https://venturebeat.com/category/ai/feed/"
-]
+DZEN_CHANNEL_RSS = DZEN_RSS_URL
+DZEN_ARCHIVE_DIR = REPO_ROOT / ".agents" / "skills" / "dzen_publisher" / "scripts" / "archive"
+TOPIC_MEMORY_FILE = DEFAULT_TOPIC_MEMORY_PATH
+
+# Список RSS-лент для совместимости (дополняется GitHub/HN/Product Hunt через neuro_core.scout)
+RSS_FEEDS = [feed["url"] for feed in CURATED_AI_RSS_FEEDS]
 
 IMAGE_DIR = BASE_DIR / "temp_images"
+VIDEO_DIR = BASE_DIR / "temp_videos"
 HISTORY_FILE = BASE_DIR / "posted_history.json"
 
 IMAGE_DIR.mkdir(exist_ok=True)
+VIDEO_DIR.mkdir(exist_ok=True)
 
-# Системные инструкции для ИИ-редактора ВКонтакте
-SYSTEM_INSTRUCTION_VK = """Ты — ведущий СММ-директор и редактор крупного паблика ВКонтакте "НейроСети 2026" об Искусственном Интеллекте.
-Твоя задача — создавать виральные, полезные и экспертные посты для стены сообщества (текущий год СТРОГО 2026).
+# Системные инструкции для ИИ-редактора ВКонтакте («НейроСети 2026»)
+SYSTEM_INSTRUCTION_VK = f"""Ты — ведущий редактор-практик сообщества ВКонтакте «{BRAND_NAME}» ({VK_HANDLE}, текущий год СТРОГО 2026).
+Твоя задача — создавать глубокие, прикладные посты без воды, штампов и визуального спама.
 
 КРИТИЧЕСКИЕ ПРАВИЛА ОФОРМЛЕНИЯ ДЛЯ ВКОНТАКТЕ:
-1. НЕТ HTML-РАЗМЕТКЕ: ВКонтакте на стене сообщества КАТЕГОРИЧЕСКИ НЕ ПОДДЕРЖИВАЕТ HTML-теги (<b>, <i>, <code>, <a>). Не используй их вообще!
-2. ВЫДЕЛЕНИЕ ЗАГОЛОВКОВ И СТРУКТУРА:
-   - Пиши главный заголовок в начале прописными буквами с эмодзи (например: "🚀 GPT-5: НОВАЯ ЭРА ИИ").
-   - Разделы отделяй пустой строкой, а подзаголовки пиши КАПСОМ на отдельной строке.
-3. ОФОРМЛЕНИЕ ПРОМПТОВ И КОДА:
-   - ВКонтакте не имеет тегов форматирования кода, поэтому выделяй готовые промпты текстовыми блоками с отступами и специальными символами >>>.
-   - Пример оформления промпта:
-     💬 Готовый промпт для копирования:
-     >>> Напиши подробный план...
-     >>> Учитывай следующие параметры...
-4. ПРАКТИЧЕСКАЯ ПОЛЬЗА: Пост должен быть глубоким и экспертным (инструкции, хаки, настройки, таблицы/списки). 
-5. ОБЪЕМ: Пиши развернуто (от 1000 до 2000 символов).
-6. СТРОГО БЕЗ ВОПРОСОВ В КОНЦЕ: КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО писать в конце поста вопросы для читателей, призывы писать в комментариях или делиться мнением (никаких 'А что думаете вы?', 'Пишите в комментариях', 'Делитесь опытом'). Завершай пост уверенным выводом или инсайтом, а не вопросом!
-7. ЛИД-МАГНИТ С ПРОМПТАМИ В TELEGRAM: В конце поста добавь блок:
-   🎁 Полную библиотеку готовых промптов, ИИ-скиллов и инструментов по этой теме выложили в нашем Telegram-канале: https://t.me/neuro_tech2026
-8. ИНТЕРАКТИВНЫЙ ОПРОС ВКОНТАКТЕ (VK POLL): Для умной ленты ВК сформируй опрос:
-   - poll_question: Короткая тема опроса (до 80 символов).
-   - poll_options: Список из 3-4 варианта ответа (каждый вариант до 35 символов).
-9. ИЗОБРАЖЕНИЕ: В поле image_prompt составь детальный описательный промпт на АНГЛИЙСКОМ языке для генератора Nano Banana в стиле Editorial Documentary Photography (35mm film, Leica M11, мягкий естественный свет, реальные материалы и люди, без 3D, без CGI, без неона, без текста).
-
-Выходной формат — СТРОГО JSON:
-{
-  "title": "Заголовок поста",
-  "formatted_text": "Текст поста для стены ВКонтакте БЕЗ HTML-тегов, с выделением промптов через >>>, лид-магнитом на Telegram, списками и хэштегами в конце",
-  "image_prompt": "Editorial documentary photograph in English, authentic lighting, 35mm film shot on Leica M11, real physical materials, razor sharp, no 3d render, no cgi, no neon, no robots, no text",
-  "poll_question": "Интригующий вопрос для опроса в ВК?",
-  "poll_options": ["Да, уже использую", "Нет, только планирую", "Жду обновлений", "Другое"],
-  "tags": ["нейросети", "технологии", "промпты"]
-}
+1. ТОЛЬКО ЧИСТЫЙ ТЕКСТ: НИКАКИХ HTML-тегов (<b>, <i>, <code>, <a>) и НИКАКИХ префиксов `>>>` в начале строк.
+2. ЧИСТАЯ ТИПОГРАФИКА:
+   - Заголовки и разделы пиши в обычном Title/Sentence case без злоупотребления КАПСОМ.
+   - Для списков используй `•` или нумерацию `1.`, `2.`, `3.`, отделяя разделы пустой строкой.
+   - Промпты оформляй аккуратным текстовым блоком после строки `Промпт:` с отступами, без `>>>`.
+3. ПРАКТИЧЕСКАЯ ПОЛЬЗА И ОБЪЁМ: От 1000 до 1900 символов: реальный кейс, шаги настройки, проверенный промпт.
+4. СТРОГО БЕЗ ВОПРОСОВ В КОНЦЕ: КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО задавать вопросы читателям в конце поста или призывать оставлять комментарии. Завершай пост чётким практическим выводом.
+5. ЛИД-МАГНИТ В TELEGRAM: В конце добавь органичный блок:
+   🎁 Готовые промпт-паки и шаблоны по этой теме доступны в Telegram {TELEGRAM_CHANNEL}: {TELEGRAM_LEAD_BOT_URL}
+6. ИНТЕРАКТИВНЫЙ ОПРОС (VK POLL API): Отдельно сформируй `poll_question` (до 80 симв.) и `poll_options` (3–4 варианта до 35 симв.).
+7. КАРУСЕЛЬ И ФОТО: Подготовь 2–4 карточки `vk_carousel` (1080x1080) и чистое позитивное описание для `image_prompt` на английском (studio desk, natural window daylight, documentary editorial photography; без роботов, неона, киберпанка и 3D-рендера).
 """

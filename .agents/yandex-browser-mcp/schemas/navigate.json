@@ -1,0 +1,1 @@
+{"name":"navigate","description":"Перейти по URL в указанной вкладке","parameters":{"properties":{"tabIndex":{"description":"Индекс вкладки (необязательно)","type":"number"},"url":{"description":"URL для перехода","type":"string"},"waitForSelector":{"description":"CSS селектор для ожидания загрузки","type":"string"}},"required":["url"],"type":"object"}}

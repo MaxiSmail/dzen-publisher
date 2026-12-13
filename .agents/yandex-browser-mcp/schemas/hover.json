@@ -1,0 +1,1 @@
+{"name":"hover","description":"Навести курсор на элемент","parameters":{"properties":{"selector":{"description":"CSS селектор элемента","type":"string"},"tabIndex":{"description":"Индекс вкладки","type":"number"}},"required":["selector"],"type":"object"}}

@@ -1,0 +1,1 @@
+Yandex Browser MCP Server for automating and managing Yandex Browser tabs, DOM, and interactions

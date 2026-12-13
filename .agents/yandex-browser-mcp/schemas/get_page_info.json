@@ -1,0 +1,1 @@
+{"name":"get_page_info","description":"Получить информацию о странице (URL, заголовок, мета-теги)","parameters":{"properties":{"tabIndex":{"description":"Индекс вкладки","type":"number"}},"type":"object"}}

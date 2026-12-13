@@ -1,0 +1,1 @@
+{"name":"get_text","description":"Получить текстовое содержимое страницы или элемента","parameters":{"properties":{"selector":{"description":"CSS селектор элемента (если не указан - вся страница)","type":"string"},"tabIndex":{"description":"Индекс вкладки","type":"number"}},"type":"object"}}

@@ -1,25 +1,33 @@
-import requests
+import json
 import os
+import time
 from pathlib import Path
+from typing import Any, Optional
+
+import requests
 from bs4 import BeautifulSoup
+
 import config
+import image_gen
+from neuro_core.validator import check_telegram_html_budget
 
 TELEGRAM_PROXY_URL = os.getenv("TELEGRAM_PROXY_URL")
 
+
 def prepare_telegram_caption(text: str, max_chars: int = 1024) -> str:
-    """Обеспечивает, чтобы текст поста идеально укладывался в лимит caption (1024 символа) без поломки HTML-тегов."""
-    if len(text) <= max_chars:
+    """Обеспечивает, чтобы текст поста укладывался в лимит caption (1024 символа) без поломки HTML-тегов."""
+    if len(text) <= max_chars and not check_telegram_html_budget(text, max_len=max_chars):
         return text
-    
+
     # Ищем конец последнего абзаца или предложения перед лимитом
     cutoff = max_chars - 30
     trimmed = text[:cutoff]
     for separator in ["\n\n", ".\n", ". ", "\n"]:
         pos = trimmed.rfind(separator)
-        if pos > 400:
-            trimmed = trimmed[:pos + (1 if separator.startswith(".") else 0)]
+        if pos > 300:
+            trimmed = trimmed[: pos + (1 if separator.startswith(".") else 0)]
             break
-            
+
     # Закрываем незакрытые теги с помощью BeautifulSoup
     soup = BeautifulSoup(trimmed, "html.parser")
     result = str(soup)
@@ -27,115 +35,168 @@ def prepare_telegram_caption(text: str, max_chars: int = 1024) -> str:
         return soup.get_text()[:max_chars]
     return result
 
-def publish_to_telegram(formatted_text: str, image_path: Path, image_url: str = None) -> bool:
+
+def build_bot_reply_markup(
+    button_text: str = "🎁 Забрать промпт-паки",
+    url: Optional[str] = None,
+) -> dict[str, Any]:
+    """Формирует inline-кнопку для выдачи лид-магнита через 24/7 Cloudflare Worker бота."""
+    target_url = url or config.LEAD_BOT_URL
+    return {
+        "inline_keyboard": [
+            [{"text": button_text, "url": target_url}],
+        ]
+    }
+
+
+def _extract_card_headline(formatted_text: str, max_len: int = 64) -> str:
+    """Извлекает аккуратный заголовок для карточки без обрыва слов посередине."""
+    soup = BeautifulSoup(formatted_text or "", "html.parser")
+    bold_tag = soup.find(["b", "strong"])
+    candidate = bold_tag.get_text(" ", strip=True) if bold_tag else ""
+    if not candidate:
+        raw_lines = [ln.strip() for ln in soup.get_text("\n").splitlines() if ln.strip()]
+        candidate = raw_lines[0] if raw_lines else ""
+
+    candidate = " ".join(candidate.split()).strip(" .,:;—-")
+    if not candidate:
+        return "НейроСети 2026"
+    if len(candidate) <= max_len:
+        return candidate
+
+    # Пробуем закончить на границе предложения или слова без обрыва
+    clipped = candidate[:max_len]
+    if " " in clipped:
+        word_boundary = clipped.rsplit(" ", 1)[0].rstrip(" .,:;—-")
+        if len(word_boundary) >= 12:
+            return word_boundary
+    return "НейроСети 2026"
+
+
+def publish_to_telegram(
+    formatted_text: str,
+    image_path: Optional[Path],
+    image_url: Optional[str] = None,
+    *,
+    reply_markup: Optional[dict[str, Any]] = None,
+) -> bool:
+    """
+    Публикует пост в Telegram СТРОГО единым сообщением sendPhoto (фото + подпись <= 1024 символов).
+    Никогда не разделяет пост на два сообщения и не откатывается к sendMessage без изображения.
+    """
     if not config.TELEGRAM_BOT_TOKEN or not config.TELEGRAM_CHAT_ID:
         print("Ошибка: TELEGRAM_BOT_TOKEN или TELEGRAM_CHAT_ID не найдены в .env!")
         return False
-        
+
     print(f"Публикация поста в Telegram-канал ({config.TELEGRAM_CHAT_ID})...")
-    
+
     proxies = None
     if TELEGRAM_PROXY_URL:
         proxies = {
             "http": TELEGRAM_PROXY_URL,
-            "https": TELEGRAM_PROXY_URL
+            "https": TELEGRAM_PROXY_URL,
         }
         print(f"Используется прокси для Telegram: {TELEGRAM_PROXY_URL}")
-    
-    has_image = image_path and Path(image_path).exists() and Path(image_path).stat().st_size > 1000
+
+    # Гарантируем наличие валидного изображения (если файл отсутствует — рендерим локальную HTML-карточку)
+    resolved_image = Path(image_path) if image_path else None
+    if not resolved_image or not resolved_image.exists() or resolved_image.stat().st_size <= 1000:
+        print("ℹ️ Изображение отсутствует — генерируем локальную брендированную карточку для единого sendPhoto...")
+        plain_title = _extract_card_headline(formatted_text, max_len=64)
+        resolved_image, _ = image_gen.generate_branded_card(plain_title)
+
     url_photo = f"https://api.telegram.org/bot{config.TELEGRAM_BOT_TOKEN}/sendPhoto"
-    url_msg = f"https://api.telegram.org/bot{config.TELEGRAM_BOT_TOKEN}/sendMessage"
-    
+    caption = prepare_telegram_caption(formatted_text, max_chars=config.CAPTION_MAX_LEN)
+
     max_attempts = 3
     for attempt in range(1, max_attempts + 1):
         try:
-            print(f"Попытка отправки {attempt}/{max_attempts}...")
-            
-            if has_image:
-                # Картинка ОБЯЗАНА идти вместе с текстом (единый пост с подписью, без разделения на два сообщения)
-                caption = prepare_telegram_caption(formatted_text, max_chars=1024)
-                
-                with open(image_path, "rb") as photo_file:
-                    res = requests.post(url_photo, data={
-                        "chat_id": config.TELEGRAM_CHAT_ID,
-                        "caption": caption,
-                        "parse_mode": "HTML"
-                    }, files={"photo": photo_file}, timeout=35, proxies=proxies)
-                    
-                if res.status_code == 200:
-                    print("✅ Пост с обложкой успешно опубликован в Telegram (единое фото-сообщение)!")
-                    send_admin_notification(caption, success=True)
-                    return True
-                
-                # Если ошибка 400 из-за HTML-тегов, пробуем отправить чистый текст подписи
-                print(f"⚠️ Ошибка отправки фото с HTML ({res.status_code}: {res.text}). Повторяем с чистым текстом подписи...")
-                clean_caption = BeautifulSoup(caption, "html.parser").get_text()[:1024]
-                with open(image_path, "rb") as photo_file:
-                    res = requests.post(url_photo, data={
-                        "chat_id": config.TELEGRAM_CHAT_ID,
-                        "caption": clean_caption
-                    }, files={"photo": photo_file}, timeout=35, proxies=proxies)
-                    
-                if res.status_code == 200:
-                    print("✅ Пост с обложкой успешно опубликован в Telegram (чистый текст подписи)!")
-                    send_admin_notification(clean_caption, success=True)
-                    return True
-                else:
-                    print(f"Ошибка отправки фото с подписью: {res.status_code} - {res.text}")
-                    
-            else:
-                # Резервный режим без картинки (если файл обложки не был сгенерирован)
-                res_m = requests.post(url_msg, json={
-                    "chat_id": config.TELEGRAM_CHAT_ID,
-                    "text": formatted_text,
-                    "parse_mode": "HTML"
-                }, timeout=30, proxies=proxies)
-                
-                if res_m.status_code != 200:
-                    clean_text = BeautifulSoup(formatted_text, "html.parser").get_text()
-                    res_m = requests.post(url_msg, json={
-                        "chat_id": config.TELEGRAM_CHAT_ID,
-                        "text": clean_text
-                    }, timeout=30, proxies=proxies)
-                
-                if res_m.status_code == 200:
-                    print("Пост без обложки успешно опубликован в Telegram!")
-                    send_admin_notification(formatted_text, success=True)
-                    return True
-                else:
-                    print(f"Ошибка отправки текста: {res_m.status_code} - {res_m.text}")
+            print(f"Попытка отправки sendPhoto {attempt}/{max_attempts}...")
+            payload: dict[str, Any] = {
+                "chat_id": config.TELEGRAM_CHAT_ID,
+                "caption": caption,
+                "parse_mode": "HTML",
+            }
+            if reply_markup:
+                payload["reply_markup"] = json.dumps(reply_markup, ensure_ascii=False)
+
+            with open(resolved_image, "rb") as photo_file:
+                res = requests.post(
+                    url_photo,
+                    data=payload,
+                    files={"photo": photo_file},
+                    timeout=35,
+                    proxies=proxies,
+                )
+
+            if res.status_code == 200:
+                print("✅ Пост с обложкой успешно опубликован в Telegram (единое sendPhoto)!")
+                send_admin_notification(caption, success=True)
+                return True
+
+            # Если ошибка 400 из-за HTML-тегов, повторяем sendPhoto с чистым текстом подписи (без sendMessage!)
+            print(f"⚠️ Ошибка sendPhoto с HTML ({res.status_code}: {res.text}). Повторяем sendPhoto с чистым текстом...")
+            clean_caption = BeautifulSoup(caption, "html.parser").get_text()[: config.CAPTION_MAX_LEN]
+            fallback_payload: dict[str, Any] = {
+                "chat_id": config.TELEGRAM_CHAT_ID,
+                "caption": clean_caption,
+            }
+            if reply_markup:
+                fallback_payload["reply_markup"] = json.dumps(reply_markup, ensure_ascii=False)
+
+            with open(resolved_image, "rb") as photo_file:
+                res = requests.post(
+                    url_photo,
+                    data=fallback_payload,
+                    files={"photo": photo_file},
+                    timeout=35,
+                    proxies=proxies,
+                )
+
+            if res.status_code == 200:
+                print("✅ Пост с обложкой успешно опубликован в Telegram (sendPhoto с чистым текстом)!")
+                send_admin_notification(clean_caption, success=True)
+                return True
+
+            print(f"Ошибка отправки sendPhoto: {res.status_code} - {res.text}")
 
         except Exception as e:
             print(f"Попытка {attempt} завершилась ошибкой: {e}")
             if attempt < max_attempts:
-                import time
                 time.sleep(5)
-                
+
     send_admin_notification(formatted_text, success=False)
     return False
+
 
 def send_admin_notification(post_text: str, success: bool = True):
     """Отправляет уведомление администратору в ЛС об успешном или неудачном выходе поста."""
     if not config.TELEGRAM_BOT_TOKEN or not config.TELEGRAM_ADMIN_CHAT_ID:
         return
-        
+
     status_icon = "✅" if success else "❌"
     status_text = "Успешно опубликован в канал" if success else "Ошибка публикации в канал"
-    
+
     admin_msg = (
         f"<b>{status_icon} Отчет автопостинга: {status_text}</b>\n\n"
         f"<b>Текст публикации:</b>\n"
         f"{post_text[:500]}..."
     )
-    
+
     url = f"https://api.telegram.org/bot{config.TELEGRAM_BOT_TOKEN}/sendMessage"
     proxies = {"http": TELEGRAM_PROXY_URL, "https": TELEGRAM_PROXY_URL} if TELEGRAM_PROXY_URL else None
-    
+
     try:
-        requests.post(url, json={"chat_id": config.TELEGRAM_ADMIN_CHAT_ID, "text": admin_msg, "parse_mode": "HTML"}, timeout=15, proxies=proxies)
+        requests.post(
+            url,
+            json={"chat_id": config.TELEGRAM_ADMIN_CHAT_ID, "text": admin_msg, "parse_mode": "HTML"},
+            timeout=15,
+            proxies=proxies,
+        )
         print("Уведомление администратору отправлено!")
     except Exception as e:
         print(f"Ошибка отправки уведомления админу: {e}")
+
 
 if __name__ == "__main__":
     test_text = "🤖 <b>Тестовый пост автопостинга</b>\n\nВсё работает отлично!"

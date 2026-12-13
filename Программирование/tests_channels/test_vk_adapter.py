@@ -1,0 +1,268 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from unittest.mock import MagicMock
+
+from PIL import Image
+
+from neuro_core.topic_memory import TopicMemory
+from neuro_core.validator import check_no_closing_question, check_vk_formatting
+from tests_channels.conftest import ChannelContext, VK_SCRIPTS
+
+
+def _build_vk_llm(title: str):
+    body = (
+        f"{title}\n\n"
+        "Разбираем практический пайплайн автоматизации задач в 2026 году без воды и сложных фреймворков.\n\n"
+        "Пошаговая схема настройки:\n"
+        "1. Подготовьте входные данные и жёсткий формат JSON-схемы.\n"
+        "2. Подключите валидацию ответа перед сохранением или отправкой.\n"
+        "3. Настройте повторные попытки при временных сетевых сбоях.\n\n"
+        "Промпт:\n"
+        "  Роль: инженер автоматизации.\n"
+        "  Задача: преобразуй заметку в структурированный план из 3 шагов с критериями приёмки.\n\n"
+        "Такой контур снижает долю ручных правок и стабильно работает в ежедневных процессах.\n\n"
+        "🎁 Готовые промпт-паки и шаблоны доступны в Telegram @neuro_tech2026: https://t.me/neuro_tech2026_bot?start=prompts2026\n\n"
+        "#нейросети #автоматизация #промпты"
+    )
+    # Добиваем длину до >= 1000 символов
+    body += (
+        "\n\nДополнительный практический ориентир для команды: фиксируйте каждую удачную итерацию в общем каталоге, "
+        "разделяйте этапы поиска источников, генерации текста и независимой проверки фактов, чтобы исключить дублирование тем, "
+        "потерю контекста и случайные выдумки моделей в рабочих материалах, инструкциях и регулярных отчётах."
+    )
+    assert len(body) >= 1000
+
+    def fake_llm(model: str, sys_p: str, usr_p: str) -> str:
+        if "Критик" in sys_p:
+            return json.dumps({"approved": True, "issues": []})
+        return json.dumps(
+            {
+                "title": title,
+                "body": body,
+                "tags": ["нейросети", "автоматизация", "промпты"],
+                "poll_question": "Какой формат шаблонов внедряете в первую очередь?",
+                "poll_options": ["Автоматизация отчётов", "Код-ревью и тесты", "Контент-пайплайны", "Пока изучаю"],
+                "image_prompt": "Minimalist studio desk with brushed aluminum laptop and notebook, natural daylight, editorial photography",
+                "visuals": [
+                    {"kind": "vk_carousel", "title": title, "bullets": ["Шаг 1", "Шаг 2"], "slide_index": 1, "slide_total": 2},
+                    {"kind": "vk_carousel", "title": "Готовый промпт", "steps": ["Роль", "Формат", "Контроль"], "slide_index": 2, "slide_total": 2},
+                ],
+            },
+            ensure_ascii=False,
+        )
+
+    return fake_llm
+
+
+def test_vk_brain_and_carousel_generation(tmp_path):
+    with ChannelContext(VK_SCRIPTS) as ctx:
+        brain = ctx.import_mod("brain")
+        img_gen = ctx.import_mod("image_gen")
+        mem = TopicMemory(tmp_path / "mem.json")
+
+        post = brain.generate_post_from_rss(
+            {
+                "title": "Локальная автоматизация ИИ-процессов",
+                "link": "https://example.com/local-ai",
+                "content": "Практический разбор интеграции Python и LLM.",
+            },
+            topic_memory=mem,
+            llm_fn=_build_vk_llm("Локальная автоматизация ИИ-процессов"),
+        )
+        text = post["formatted_text"]
+        assert not check_vk_formatting(text)
+        assert not check_no_closing_question(text)
+        assert ">>>" not in text
+        assert "<b>" not in text
+
+        slides = img_gen.generate_carousel_images(post, output_dir=tmp_path)
+        assert 2 <= len(slides) <= 4
+        for s in slides:
+            with Image.open(s) as im:
+                assert im.size == (1080, 1080)
+
+
+def test_vk_publisher_error_27_alerts_and_user_token_carousel(tmp_path, monkeypatch):
+    slide1 = tmp_path / "slide1.png"
+    slide2 = tmp_path / "slide2.png"
+    Image.new("RGB", (600, 600), (15, 17, 21)).save(slide1)
+    Image.new("RGB", (600, 600), (240, 240, 240)).save(slide2)
+
+    with ChannelContext(VK_SCRIPTS) as ctx:
+        config = ctx.import_mod("config")
+        publisher = ctx.import_mod("publisher")
+
+        monkeypatch.setattr(config, "VK_ACCESS_TOKEN", "group-token")
+        monkeypatch.setattr(config, "VK_GROUP_ID", "237303605")
+        monkeypatch.setattr(config, "TELEGRAM_BOT_TOKEN", "tg-bot-tok")
+        monkeypatch.setattr(config, "TELEGRAM_ADMIN_CHAT_ID", "414089790")
+
+        # 1. Тест диагностики Error 27 (когда VK_USER_TOKEN отсутствует) + алерт в Telegram
+        monkeypatch.setattr(config, "VK_USER_TOKEN", None)
+        tg_alerts: list[dict] = []
+
+        def fake_get_err27(url, **kwargs):
+            r = MagicMock()
+            r.raise_for_status = lambda: None
+            r.json.return_value = {"error": {"error_code": 27, "error_msg": "Group authorization failed"}}
+            return r
+
+        def fake_post_err27(url, **kwargs):
+            r = MagicMock()
+            r.status_code = 200
+            r.raise_for_status = lambda: None
+            if "api.telegram.org" in url:
+                tg_alerts.append(kwargs.get("json"))
+                r.json.return_value = {"ok": True}
+            elif "wall.post" in url:
+                r.json.return_value = {"response": {"post_id": 101}}
+            else:
+                r.json.return_value = {"response": {"owner_id": -237303605, "id": 5}}
+            return r
+
+        monkeypatch.setattr(publisher.requests, "get", fake_get_err27)
+        monkeypatch.setattr(publisher.requests, "post", fake_post_err27)
+
+        ok = publisher.publish_to_vk("Чистый пост без HTML", image_paths=[slide1, slide2])
+        assert ok is True
+        assert any("Error 27" in a["text"] for a in tg_alerts)
+
+        # 2. Тест успешной загрузки карусели с VK_USER_TOKEN
+        monkeypatch.setattr(config, "VK_USER_TOKEN", "user-token-ok")
+        upload_tokens_seen: list[str] = []
+        posted_attachments: list[str] = []
+        photo_counter = {"n": 0}
+
+        def fake_get_ok(url, **kwargs):
+            upload_tokens_seen.append(kwargs["params"]["access_token"])
+            r = MagicMock()
+            r.raise_for_status = lambda: None
+            r.json.return_value = {"response": {"upload_url": "https://pu.vk.com/upload"}}
+            return r
+
+        def fake_post_ok(url, **kwargs):
+            r = MagicMock()
+            r.status_code = 200
+            r.raise_for_status = lambda: None
+            if "pu.vk.com" in url:
+                r.json.return_value = {"server": 1, "photo": "raw", "hash": "h"}
+            elif "photos.saveWallPhoto" in url:
+                photo_counter["n"] += 1
+                r.json.return_value = {"response": [{"owner_id": -237303605, "id": 700 + photo_counter["n"]}]}
+            elif "polls.create" in url:
+                r.json.return_value = {"response": {"owner_id": -237303605, "id": 88}}
+            elif "wall.post" in url:
+                posted_attachments.append(kwargs["data"].get("attachments", ""))
+                r.json.return_value = {"response": {"post_id": 202}}
+            return r
+
+        monkeypatch.setattr(publisher.requests, "get", fake_get_ok)
+        monkeypatch.setattr(publisher.requests, "post", fake_post_ok)
+
+        ok2 = publisher.publish_to_vk(
+            "Пост с каруселью",
+            image_paths=[slide1, slide2],
+            poll_question="Вопрос опроса",
+            poll_options=["Вариант 1", "Вариант 2"],
+        )
+        assert ok2 is True
+        assert upload_tokens_seen == ["user-token-ok", "user-token-ok"]
+        assert posted_attachments == ["photo-237303605_701,photo-237303605_702,poll-237303605_88"]
+
+
+def test_vk_main_history_migration_dzen_handoff_and_video(tmp_path, monkeypatch):
+    hist_file = tmp_path / "posted_history.json"
+    hist_file.write_text(json.dumps(["https://habr.com/ru/articles/1105220/"]), encoding="utf-8")
+
+    dzen_arch = tmp_path / "dzen_archive"
+    dzen_arch.mkdir()
+    (dzen_arch / "post_20261213_100000.json").write_text(
+        json.dumps(
+            {
+                "timestamp": "20261213_100000",
+                "article": {
+                    "title": "Свежая статья Дзена для адаптации в VK",
+                    "content": "## Разбор инструмента\nПрактический текст для специалистов.\n[PROMPT]Сделай план[/PROMPT]",
+                    "tags": ["нейросети", "дзен"],
+                },
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    with ChannelContext(VK_SCRIPTS) as ctx:
+        vk_main = ctx.import_mod("main")
+        vk_pub = ctx.import_mod("publisher")
+        vk_video = ctx.import_mod("video_clips_generator")
+        mem = TopicMemory(tmp_path / "mem.json")
+
+        published_calls: list[dict] = []
+        monkeypatch.setattr(
+            vk_pub,
+            "publish_to_vk",
+            lambda text, image_path=None, poll_question=None, poll_options=None, **kw: published_calls.append(
+                {"text": text, "images": kw.get("image_paths")}
+            )
+            or True,
+        )
+
+        ok = vk_main.run_mode_auto(
+            archive_dir=dzen_arch,
+            history_file=hist_file,
+            topic_memory=mem,
+            llm_fn=_build_vk_llm("Свежая статья Дзена для адаптации в VK"),
+        )
+        assert ok is True
+        assert len(published_calls) == 1
+        assert len(published_calls[0]["images"]) >= 2
+
+        updated = json.loads(hist_file.read_text(encoding="utf-8"))
+        assert len(updated) == 2
+        assert updated[0]["url"] == "https://habr.com/ru/articles/1105220/"
+        assert updated[1]["key"] == "dzen_archive:post_20261213_100000"
+
+        # Проверка генерации реального 9:16 MP4 ролика
+        video_res = vk_video.generate_vk_clip_video(
+            "Проверка MP4 клипа VK",
+            output_mp4=tmp_path / "clip.mp4",
+            offline_tts=True,
+        )
+        mp4 = Path(video_res["mp4_path"])
+        assert mp4.is_file()
+        assert mp4.stat().st_size > 10_000
+
+
+def test_vk_adapt_dzen_with_dzen_in_topic_memory_does_not_degrade_critic(tmp_path):
+    """Регрессия: наличие статьи в TopicMemory (channel='dzen') не должно ронять Критик при адаптации в VK."""
+    title = "Гайд по MCP в 2026 году"
+    mem = TopicMemory(tmp_path / "mem.json")
+    mem.record(title=title, url="", keywords=["mcp", "нейросети"], channel="dzen")
+
+    base_llm = _build_vk_llm(title)
+    critic_calls: list[str] = []
+    editor_calls: list[str] = []
+
+    def tracking_llm(model: str, sys_p: str, usr_p: str) -> str:
+        if "Критик" in sys_p:
+            critic_calls.append(usr_p)
+        else:
+            editor_calls.append(usr_p)
+        return base_llm(model, sys_p, usr_p)
+
+    with ChannelContext(VK_SCRIPTS) as ctx:
+        brain = ctx.import_mod("brain")
+        post = brain.adapt_dzen_article_to_vk(
+            title,
+            "## Основы MCP\nПрактический текст для специалистов.\n[PROMPT]Сделай конфиг[/PROMPT]",
+            keywords=["mcp", "нейросети"],
+            topic_memory=mem,
+            llm_fn=tracking_llm,
+            use_llm_critic=True,
+        )
+        assert post["title"] == title
+        assert len(critic_calls) == 1
+        assert len(editor_calls) == 1
+        assert 1000 <= len(post["formatted_text"]) <= 1900

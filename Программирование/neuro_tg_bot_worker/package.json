@@ -1,0 +1,16 @@
+{
+  "name": "neuro-tg-bot-worker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "24/7 Cloudflare Worker Telegram lead-magnet bot for @neuro_tech2026",
+  "type": "module",
+  "main": "src/index.mjs",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

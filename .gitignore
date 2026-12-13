@@ -41,6 +41,7 @@ out/
 *key*.json
 *service_account*.json
 google-key.json
+alice_config.json
 
 # Independent Git sub-repositories
 Программирование/Проект HTML балконные ограждения/
@@ -62,4 +63,16 @@ Thumbs.db
 *.sw?
 
 *secret*.txt
+temp_storage_state.json
+
+# Runtime & Media Temp Artifacts (keep topic_memory.json, posted_history.json, analytics_history.json, archive/*.json tracked)
+temp_images/
+*.mp4
+.wrangler/
+.agents/skills/dzen_publisher/scripts/analytics_monetization.png
+.agents/skills/dzen_publisher/scripts/analytics_stats.png
+.agents/skills/dzen_publisher/scripts/dzen_analytics_check.png
+.agents/skills/dzen_publisher/scripts/latest_publication.png
+.agents/skills/dzen_publisher/scripts/error_screenshot.png
+
 

@@ -1,0 +1,1 @@
+{"name":"fill_form","description":"Заполнить форму данными","parameters":{"properties":{"fields":{"description":"Объект с данными {селектор: значение}","type":"object"},"formSelector":{"description":"CSS селектор формы","type":"string"},"tabIndex":{"description":"Индекс вкладки","type":"number"}},"required":["fields"],"type":"object"}}

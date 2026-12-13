@@ -1,0 +1,12 @@
+name = "neuro-tech2026-bot"
+main = "src/index.mjs"
+compatibility_date = "2026-03-01"
+
+[vars]
+TARGET_CHANNEL = "@neuro_tech2026"
+CATALOG_BASE_URL = "https://github.com/MaxiSmail/neuro-prompts-catalog"
+CONTACT_HANDLE = "@Maks61921"
+
+# Configure sensitive secrets via Wrangler CLI (never hardcode tokens here):
+#   npx wrangler secret put TELEGRAM_BOT_TOKEN
+#   npx wrangler secret put BOT_WEBHOOK_SECRET

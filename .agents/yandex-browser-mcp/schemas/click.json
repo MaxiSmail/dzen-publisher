@@ -1,0 +1,1 @@
+{"name":"click","description":"Кликнуть по элементу в указанной вкладке","parameters":{"properties":{"selector":{"description":"CSS селектор элемента","type":"string"},"tabIndex":{"description":"Индекс вкладки (необязательно)","type":"number"}},"required":["selector"],"type":"object"}}

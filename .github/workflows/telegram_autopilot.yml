@@ -2,9 +2,8 @@ name: Telegram AI Channel Auto Poster
 
 on:
   schedule:
-    # Запуск 2 раза в день: в 06:00 и 15:00 UTC (09:00 и 18:00 МСК)
-    - cron: '0 6,15 * * *'
-  # Возможность запустить вручную через вкладку Actions на GitHub
+    # Запуск 1 раз в день в 06:00 UTC (09:00 МСК)
+    - cron: '0 6 * * *'
   workflow_dispatch:
 
 jobs:
@@ -27,21 +26,28 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r "Программирование/Проект Автопостинг Telegram/scripts/requirements.txt"
+          playwright install --with-deps chromium
+          sudo apt-get update && sudo apt-get install -y ffmpeg
 
       - name: Run Telegram Autoposter
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_ADMIN_CHAT_ID: ${{ secrets.TELEGRAM_ADMIN_CHAT_ID }}
+          TELEGRAM_LEAD_BOT_USERNAME: ${{ vars.TELEGRAM_LEAD_BOT_USERNAME }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: |
           cd "Программирование/Проект Автопостинг Telegram/scripts"
           python main.py
 
-      - name: Commit updated history
+      - name: Commit updated history & topic memory
         uses: stefanzweifel/git-auto-commit-action@v5
         continue-on-error: true
         with:
-          commit_message: "chore: update telegram posted history [skip ci]"
-          file_pattern: "Программирование/Проект Автопостинг Telegram/scripts/posted_history.json"
+          commit_message: "chore: update telegram history, analytics & topic memory [skip ci]"
+          file_pattern: |
+            Программирование/Проект Автопостинг Telegram/scripts/posted_history.json
+            Программирование/Проект Автопостинг Telegram/scripts/analytics_history.json
+            Программирование/neuro_core/data/topic_memory.json

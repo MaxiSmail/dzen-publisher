@@ -1,0 +1,1 @@
+{"name":"list_tabs","description":"Получить список всех открытых вкладок с их индексами и заголовками","parameters":{"properties":{},"type":"object"}}
