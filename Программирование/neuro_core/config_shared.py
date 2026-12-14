@@ -71,12 +71,15 @@ EDITORIAL_PRO_MODELS: tuple[str, ...] = (
     "gemini-2.5-pro",
 )
 EDITORIAL_FLASH_MODELS: tuple[str, ...] = (
+    "gemini-4-carbon",
     "gemini-3.8-flash",
     "gemini-3-flash-preview",
     "gemini-flash-latest",
 )
 VISION_MODELS: tuple[str, ...] = (
     "gemini-3.8-flash",
+    "gemini-4-carbon",
+    "gemini-4-hydrogen",
     "gemini-3-flash-preview",
     "gemini-flash-latest",
 )

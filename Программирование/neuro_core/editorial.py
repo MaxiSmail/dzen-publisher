@@ -207,18 +207,72 @@ def _build_editor_system_prompt(channel: ChannelType) -> str:
         "- Заголовки разделов в обычном регистре, списки через `•` или `1.`, блок промпта оформляй через `Промпт:` и отступ.\n"
         f"- В конце — практический вывод (БЕЗ вопроса!) и ссылка на лид-магнит в Telegram: {TELEGRAM_LEAD_BOT_URL}.\n"
         "- Отдельно укажи `poll_question` (до 80 симв.) и `poll_options` (3–4 варианта до 35 симв.) для API-опроса.\n"
-        "- Поля JSON: title, body, tags (list), image_prompt, poll_question, poll_options, visuals (2–4 объекта kind='vk_carousel')."
+        "- Поля JSON: title, body, tags (list), image_prompt, poll_question, poll_options, "
+        "visuals (3 объекта kind='vk_carousel'; каждый ОБЯЗАТЕЛЬНО содержит: title, subtitle, "
+        "bullets (список из 2–3 конкретных тезисов) или steps (2–3 шага) или code_snippet, slide_index, slide_total)."
     )
+
+
+def _extract_body_snippets(body: str, max_items: int = 9) -> list[str]:
+    """Extract clean, concise factual bullet points from post body as fallback slide content."""
+    snippets: list[str] = []
+    for raw_line in (body or "").splitlines():
+        line = raw_line.strip().lstrip("•-*— ").strip()
+        if not line or len(line) < 24:
+            continue
+        lower = line.lower()
+        if lower.startswith(("http://", "https://", "источник:", "готовые промпты", "подборка промптов")):
+            continue
+        if len(line) > 130:
+            cut = line[:127].rsplit(" ", 1)[0].rstrip(",;:-")
+            line = (cut or line[:127]) + "…"
+        snippets.append(line)
+        if len(snippets) >= max_items:
+            break
+    return snippets
+
+
+def _coerce_visual_dict(item: dict[str, Any], default_kind: VisualKind | None = None) -> dict[str, Any]:
+    """Map common LLM alias keys (text/points/items/prompt) to strict VisualSpec fields."""
+    mapped = dict(item)
+    if default_kind and not mapped.get("kind"):
+        mapped["kind"] = default_kind.value
+    if not mapped.get("subtitle"):
+        for alias in ("subtitle", "description", "summary", "text", "body", "caption"):
+            val = mapped.get(alias)
+            if isinstance(val, str) and val.strip():
+                mapped["subtitle"] = val.strip()[:180]
+                break
+    if not mapped.get("bullets") and not mapped.get("steps"):
+        for alias in ("points", "items", "list", "takeaways", "key_points"):
+            val = mapped.get(alias)
+            if isinstance(val, list) and val:
+                mapped["bullets"] = [str(x).strip() for x in val if str(x).strip()][:4]
+                break
+    if not mapped.get("code_snippet"):
+        for alias in ("prompt", "code", "template", "snippet"):
+            val = mapped.get(alias)
+            if isinstance(val, str) and val.strip():
+                mapped["code_snippet"] = val.strip()[:380]
+                break
+    return mapped
 
 
 def _normalize_visuals(raw_visuals: Any, channel: ChannelType, title: str, body: str) -> list[VisualSpec]:
     visuals: list[VisualSpec] = []
+    default_kind = (
+        VisualKind.VK_CAROUSEL
+        if channel == ChannelType.VK
+        else VisualKind.TG_CARD
+        if channel == ChannelType.TELEGRAM
+        else None
+    )
     if isinstance(raw_visuals, list):
-        for idx, item in enumerate(raw_visuals, start=1):
+        for item in raw_visuals:
             if not isinstance(item, dict):
                 continue
             try:
-                spec = VisualSpec.model_validate(item)
+                spec = VisualSpec.model_validate(_coerce_visual_dict(item, default_kind=default_kind))
                 visuals.append(spec)
             except Exception:
                 continue
@@ -316,6 +370,43 @@ def _normalize_visuals(raw_visuals: Any, channel: ChannelType, title: str, body:
             ),
         ]
         visuals = slides
+    elif channel == ChannelType.VK:
+        # Ensure every VK carousel slide is richly populated (never a bare title-only card)
+        body_snippets = _extract_body_snippets(body, max_items=9)
+        total = min(len(visuals), 4)
+        enriched: list[VisualSpec] = []
+        for idx, spec in enumerate(visuals[:total], start=1):
+            has_body_content = bool(spec.bullets or spec.steps or spec.code_snippet)
+            updates: dict[str, Any] = {
+                "kind": VisualKind.VK_CAROUSEL,
+                "slide_index": idx,
+                "slide_total": total,
+                "width": 1080,
+                "height": 1080,
+                "badge": spec.badge or f"{BRAND_NAME} • vk.com/neuro_tech2026",
+                "theme": ThemeMode.LIGHT if idx % 2 == 0 else ThemeMode.DARK,
+            }
+            if not spec.subtitle:
+                updates["subtitle"] = (
+                    "Ключевые факты и архитектура"
+                    if idx == 1
+                    else "Пошаговое применение на практике"
+                    if idx == 2
+                    else "Вывод и рабочие материалы"
+                )
+            if not has_body_content:
+                chunk_start = (idx - 1) * 2
+                chunk = body_snippets[chunk_start : chunk_start + 3] or body_snippets[:3]
+                if not chunk:
+                    chunk = [
+                        "Разбираем ключевую механику на основе проверенных фактов",
+                        "Применяем структурированный промпт и автопроверку результата",
+                    ]
+                updates["bullets"] = chunk[:3]
+            if idx == total and not spec.footer_cta:
+                updates["footer_cta"] = f"Промпты и шаблоны: {TELEGRAM_CHANNEL}"
+            enriched.append(spec.model_copy(update=updates))
+        visuals = enriched
 
     return visuals
 

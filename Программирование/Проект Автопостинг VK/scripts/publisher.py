@@ -185,7 +185,8 @@ def _upload_single_wall_photo(image_file: Path, group_id_int: int, upload_token:
 
             upload_url = resp_data["upload_url"]
             upload_path = image_file
-            if attempt >= 2 and image_file.suffix.lower() not in (".jpg", ".jpeg"):
+            # VK wall photo upload shards are noticeably more reliable with RGB JPEG than heavy RGBA PNGs
+            if image_file.suffix.lower() not in (".jpg", ".jpeg"):
                 if temp_jpg is None:
                     temp_jpg = _convert_to_jpeg_fallback(image_file)
                 if temp_jpg and temp_jpg.exists():
@@ -409,17 +410,23 @@ def publish_to_vk(
             )
         for idx, img in enumerate(existing_images, start=1):
             try:
+                if idx > 1:
+                    time.sleep(0.8)
                 print(f"[Фото {idx}/{len(existing_images)}] Загрузка на сервер ВК...")
                 photo_attachment = _upload_single_wall_photo(img, group_id_int, upload_token)
                 if photo_attachment:
                     attachments.append(photo_attachment)
                     print(f"✅ Фото прикреплено к посту: {photo_attachment}")
                 else:
-                    # Если первый слайд упал с Error 27, не спамим последующими попытками с тем же токеном
-                    break
+                    # Если первый слайд упал без единого успеха (возможен Error 27/5), прекращаем;
+                    # если часть слайдов уже загружена, переходим к следующему слайду.
+                    if idx == 1 and not attachments and not config.VK_USER_TOKEN:
+                        break
+                    print(f"⚠️ Пропускаем слайд {idx}/{len(existing_images)} и переходим к следующему...")
+                    continue
             except Exception as img_err:
                 print(f"⚠️ Не удалось загрузить картинку в ВК ({img_err}).")
-                break
+                continue
 
     # Прикрепление вертикального видео (если передано)
     if video_path and Path(video_path).exists():

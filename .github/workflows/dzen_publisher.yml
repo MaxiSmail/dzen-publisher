@@ -81,7 +81,11 @@ jobs:
             fi
           done
           if ! git diff --cached --quiet; then
-            git commit -m "chore: update dzen archive, analytics & topic memory [skip ci]" && (git push || (git pull --rebase --autostash origin "${GITHUB_REF_NAME:-main}" && git push))
+            git commit -m "chore: update dzen archive, analytics & topic memory [skip ci]"
+            if ! git push; then
+              git pull --rebase -X theirs --autostash origin "${GITHUB_REF_NAME:-main}" || (git checkout --ours "Программирование/neuro_core/data/topic_memory.json" && git add "Программирование/neuro_core/data/topic_memory.json" && GIT_EDITOR=true git rebase --continue)
+              git push
+            fi
           else
             echo "No state changes to commit"
           fi

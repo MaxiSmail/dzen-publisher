@@ -45,6 +45,8 @@ def test_shared_paths_and_brand_tokens(monkeypatch) -> None:
     assert all("flash-lite" not in m for m in cascade)
     assert get_vision_model_cascade() == [
         "gemini-3.8-flash",
+        "gemini-4-carbon",
+        "gemini-4-hydrogen",
         "gemini-3-flash-preview",
         "gemini-flash-latest",
     ]

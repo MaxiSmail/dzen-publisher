@@ -317,11 +317,39 @@ def test_vk_upload_single_wall_photo_retries_on_shard_500_and_empty_photo(tmp_pa
         attachment = publisher._upload_single_wall_photo(png_file, 237303605, "user-tok")
         assert attachment == "photo-237303605_999"
         assert len(server_calls) == 3
-        assert upload_attempts[0]["mime"] == "image/png"
+        assert upload_attempts[0]["mime"] == "image/jpeg"
+        assert upload_attempts[0]["filename"].endswith(".jpg")
         assert upload_attempts[1]["mime"] == "image/jpeg"
-        assert upload_attempts[1]["filename"].endswith(".jpg")
         assert upload_attempts[2]["mime"] == "image/jpeg"
         assert not png_file.with_name(f"{png_file.stem}_vk_retry.jpg").exists()
+
+
+def test_vk_carousel_enrichment_fills_sparse_llm_slides() -> None:
+    """Регрессия: если LLM вернул vk_carousel только с title/text, слайды наполняются тезисами и нумерацией."""
+    from neuro_core.editorial import _normalize_visuals
+    from neuro_core.models import ChannelType
+
+    body = (
+        "Репозиторий loop-engineering описывает системные циклы оркестрации ИИ-агентов для TypeScript.\n"
+        "• Практические паттерны проектирования агентных циклов без потери контекста.\n"
+        "• Стартовые шаблоны для быстрого подключения автопроверки кода.\n"
+        "• Набор CLI-утилит loop-init, loop-audit и loop-cost для контроля прогонов.\n"
+        "Готовые промпты: https://t.me/OtchetDzenBot?start=prompts2026"
+    )
+    raw = [
+        {"kind": "vk_carousel", "title": "Что такое loop engineering"},
+        {"kind": "vk_carousel", "title": "Состав репозитория", "text": "Основные компоненты"},
+        {"kind": "vk_carousel", "title": "Как внедрить цикл", "points": ["Шаг А", "Шаг Б"]},
+    ]
+    visuals = _normalize_visuals(raw, ChannelType.VK, "Loop Engineering", body)
+    assert len(visuals) == 3
+    for idx, v in enumerate(visuals, start=1):
+        assert v.slide_index == idx
+        assert v.slide_total == 3
+        assert v.width == 1080 and v.height == 1080
+        assert v.subtitle
+        assert bool(v.bullets or v.steps or v.code_snippet)
+    assert visuals[2].bullets == ["Шаг А", "Шаг Б"]
 
 
 def test_vk_upload_single_wall_photo_retries_on_missing_server_or_hash(tmp_path, monkeypatch):
