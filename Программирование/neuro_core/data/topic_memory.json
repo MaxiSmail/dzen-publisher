@@ -27,5 +27,52 @@
     ],
     "channel": "telegram",
     "published_at": "2026-12-14T02:17:50+00:00"
+  },
+  {
+    "id": "acf8a36864bc",
+    "url": "https://habr.com/ru/companies/gptunnel/articles/1066700/?utm_campaign=1066700&utm_source=habrahabr&utm_medium=rss",
+    "title": "https://habr.com/ru/companies/gptunnel/articles/1066700/?utm_campaign=1066700&utm_source=habrahabr&utm_medium=rss",
+    "topic_key": "1066700-articles-com-companies-gptunnel",
+    "keywords": [],
+    "channel": "vk",
+    "published_at": "2026-12-14T02:32:21+00:00"
+  },
+  {
+    "id": "650e10a7aed8",
+    "url": "https://habr.com/ru/articles/1105220/?utm_campaign=1105220&utm_source=habrahabr&utm_medium=rss",
+    "title": "https://habr.com/ru/articles/1105220/?utm_campaign=1105220&utm_source=habrahabr&utm_medium=rss",
+    "topic_key": "1105220-articles-com-habr-habrahabr",
+    "keywords": [],
+    "channel": "vk",
+    "published_at": "2026-12-14T02:32:21+00:00"
+  },
+  {
+    "id": "bfe8ba0a6d30",
+    "url": "https://habr.com/ru/articles/1110086/?utm_campaign=1110086&utm_source=habrahabr&utm_medium=rss",
+    "title": "https://habr.com/ru/articles/1110086/?utm_campaign=1110086&utm_source=habrahabr&utm_medium=rss",
+    "topic_key": "1110086-articles-com-habr-habrahabr",
+    "keywords": [],
+    "channel": "vk",
+    "published_at": "2026-12-14T02:32:21+00:00"
+  },
+  {
+    "id": "fb75673503ba",
+    "url": "https://github.com/KunAgent/Kun",
+    "title": "KunAgent/Kun: единое local-first пространство для ИИ-агентов в GUI и TUI",
+    "topic_key": "gui-kun-kunagent-local-first-tui-agentic-workflow",
+    "keywords": [
+      "agentic-workflow",
+      "ai-agent",
+      "ai-assistant",
+      "ai-design",
+      "automation",
+      "kunagent",
+      "aiagent",
+      "localfirst",
+      "typescript",
+      "нейросети2026"
+    ],
+    "channel": "vk",
+    "published_at": "2026-12-14T02:38:10+00:00"
   }
 ]

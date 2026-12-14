@@ -1,5 +1,30 @@
 [
-  "https://habr.com/ru/companies/gptunnel/articles/1066700/?utm_campaign=1066700&utm_source=habrahabr&utm_medium=rss",
-  "https://habr.com/ru/articles/1105220/?utm_campaign=1105220&utm_source=habrahabr&utm_medium=rss",
-  "https://habr.com/ru/articles/1110086/?utm_campaign=1110086&utm_source=habrahabr&utm_medium=rss"
+  {
+    "url": "https://habr.com/ru/companies/gptunnel/articles/1066700/?utm_campaign=1066700&utm_source=habrahabr&utm_medium=rss",
+    "key": "https://habr.com/ru/companies/gptunnel/articles/1066700/?utm_campaign=1066700&utm_source=habrahabr&utm_medium=rss",
+    "title": "https://habr.com/ru/companies/gptunnel/articles/1066700/?utm_campaign=1066700&utm_source=habrahabr&utm_medium=rss",
+    "mode": "legacy",
+    "published_at": "2026-12-14T02:38:10+00:00"
+  },
+  {
+    "url": "https://habr.com/ru/articles/1105220/?utm_campaign=1105220&utm_source=habrahabr&utm_medium=rss",
+    "key": "https://habr.com/ru/articles/1105220/?utm_campaign=1105220&utm_source=habrahabr&utm_medium=rss",
+    "title": "https://habr.com/ru/articles/1105220/?utm_campaign=1105220&utm_source=habrahabr&utm_medium=rss",
+    "mode": "legacy",
+    "published_at": "2026-12-14T02:38:10+00:00"
+  },
+  {
+    "url": "https://habr.com/ru/articles/1110086/?utm_campaign=1110086&utm_source=habrahabr&utm_medium=rss",
+    "key": "https://habr.com/ru/articles/1110086/?utm_campaign=1110086&utm_source=habrahabr&utm_medium=rss",
+    "title": "https://habr.com/ru/articles/1110086/?utm_campaign=1110086&utm_source=habrahabr&utm_medium=rss",
+    "mode": "legacy",
+    "published_at": "2026-12-14T02:38:10+00:00"
+  },
+  {
+    "url": "https://github.com/KunAgent/Kun",
+    "key": "https://github.com/KunAgent/Kun",
+    "title": "KunAgent/Kun: единое local-first пространство для ИИ-агентов в GUI и TUI",
+    "mode": "own_rss",
+    "published_at": "2026-12-14T02:38:10+00:00"
+  }
 ]
