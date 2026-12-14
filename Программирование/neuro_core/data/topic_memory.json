@@ -1,0 +1,31 @@
+[
+  {
+    "id": "0ae4e0ba1ec5",
+    "url": "https://habr.com/ru/articles/1107022/?utm_campaign=1107022&utm_source=habrahabr&utm_medium=rss",
+    "title": "https://habr.com/ru/articles/1107022/?utm_campaign=1107022&utm_source=habrahabr&utm_medium=rss",
+    "topic_key": "1107022-articles-com-habr-habrahabr",
+    "keywords": [],
+    "channel": "telegram",
+    "published_at": "2026-12-14T02:16:17+00:00"
+  },
+  {
+    "id": "98d38422f144",
+    "url": "https://github.com/cobusgreyling/loop-engineering",
+    "title": "Loop Engineering: оркестрация ИИ-агентов в цикле",
+    "topic_key": "engineering-loop-ии-агентов-оркестрация-цикле-agentic-ai",
+    "keywords": [
+      "agentic-ai",
+      "ai-agents",
+      "ai-coding",
+      "anthropic",
+      "automation",
+      "aiagents",
+      "aicoding",
+      "typescript",
+      "automation",
+      "agenticai"
+    ],
+    "channel": "telegram",
+    "published_at": "2026-12-14T02:17:50+00:00"
+  }
+]

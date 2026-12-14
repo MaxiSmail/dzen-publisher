@@ -11,5 +11,19 @@
     "link": "https://habr.com/ru/articles/1107022/?utm_campaign=1107022&utm_source=habrahabr&utm_medium=rss",
     "views": 0,
     "forwards": 0
+  },
+  {
+    "timestamp": 1797214670,
+    "title": "Loop Engineering: оркестрация ИИ-агентов в цикле",
+    "tags": [
+      "AIAgents",
+      "AICoding",
+      "TypeScript",
+      "Automation",
+      "AgenticAI"
+    ],
+    "link": "https://github.com/cobusgreyling/loop-engineering",
+    "views": 0,
+    "forwards": 0
   }
 ]
