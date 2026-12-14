@@ -64,14 +64,27 @@ jobs:
           python main.py
 
       - name: Commit archive, analytics & topic memory
-        uses: stefanzweifel/git-auto-commit-action@v5
+        shell: bash
         continue-on-error: true
-        with:
-          commit_message: "chore: update dzen archive, analytics & topic memory [skip ci]"
-          file_pattern: |
-            .agents/skills/dzen_publisher/scripts/analytics_history.json
+        run: |
+          shopt -s nullglob
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          files=(
+            ".agents/skills/dzen_publisher/scripts/analytics_history.json"
             .agents/skills/dzen_publisher/scripts/archive/*.json
-            Программирование/neuro_core/data/topic_memory.json
+            "Программирование/neuro_core/data/topic_memory.json"
+          )
+          for p in "${files[@]}"; do
+            if [ -e "$p" ]; then
+              git add "$p"
+            fi
+          done
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update dzen archive, analytics & topic memory [skip ci]" && (git push || (git pull --rebase --autostash origin "${GITHUB_REF_NAME:-main}" && git push))
+          else
+            echo "No state changes to commit"
+          fi
 
       - name: Upload Artifacts (Screenshots & Logs)
         if: always()

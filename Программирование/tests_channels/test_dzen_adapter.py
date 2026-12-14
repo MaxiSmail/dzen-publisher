@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -260,3 +263,17 @@ def test_dzen_publisher_inline_visual_marker_inside_paragraph():
             if blk["type"] != "visual":
                 assert "  " not in blk["text"]
                 assert "[[VISUAL_" not in blk["text"]
+
+
+def test_dzen_imports_work_without_pythonpath():
+    """Регрессия: импорты Dzen (config, agent_brain, main) должны находить neuro_core без PYTHONPATH."""
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    proc = subprocess.run(
+        [sys.executable, "-c", "import config, agent_brain, main"],
+        cwd=str(DZEN_SCRIPTS),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert proc.returncode == 0

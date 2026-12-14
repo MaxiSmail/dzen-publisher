@@ -87,9 +87,9 @@ def test_editorial_cascade_and_revision_loop(tmp_path: Path, monkeypatch) -> Non
     assert len(draft.visuals) >= 2
     pro_attempts = [m for m, _ in calls[:5]]
     assert pro_attempts == [
-        "gemini-3.1-pro-preview",
         "gemini-4-hydrogen",
         "gemini-4-carbon",
+        "gemini-3.1-pro-preview",
         "gemini-pro-latest",
         "gemini-2.5-pro",
     ]

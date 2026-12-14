@@ -266,3 +266,158 @@ def test_vk_adapt_dzen_with_dzen_in_topic_memory_does_not_degrade_critic(tmp_pat
         assert len(critic_calls) == 1
         assert len(editor_calls) == 1
         assert 1000 <= len(post["formatted_text"]) <= 1900
+
+
+def test_vk_upload_single_wall_photo_retries_on_shard_500_and_empty_photo(tmp_path, monkeypatch):
+    """Регрессия: при 500 и пустом photo от pu.vk.com делается новый getWallUploadServer и JPEG-фоллбэк."""
+    png_file = tmp_path / "slide_1.png"
+    Image.new("RGB", (640, 640), (20, 40, 60)).save(png_file)
+
+    with ChannelContext(VK_SCRIPTS) as ctx:
+        config = ctx.import_mod("config")
+        publisher = ctx.import_mod("publisher")
+        monkeypatch.setattr(config, "VK_USER_TOKEN", "user-tok")
+        monkeypatch.setattr(publisher.time, "sleep", lambda s: None)
+
+        server_calls: list[str] = []
+        upload_attempts: list[dict] = []
+
+        def fake_get(url, **kwargs):
+            idx = len(server_calls) + 1
+            shard_url = f"https://pu.vk.com/shard_{idx}"
+            server_calls.append(shard_url)
+            r = MagicMock()
+            r.raise_for_status = lambda: None
+            r.json.return_value = {"response": {"upload_url": shard_url}}
+            return r
+
+        def fake_post(url, **kwargs):
+            r = MagicMock()
+            if url == "https://pu.vk.com/shard_1":
+                upload_attempts.append({"url": url, "filename": kwargs["files"]["photo"][0], "mime": kwargs["files"]["photo"][2]})
+                r.status_code = 500
+                r.json.return_value = {}
+            elif url == "https://pu.vk.com/shard_2":
+                upload_attempts.append({"url": url, "filename": kwargs["files"]["photo"][0], "mime": kwargs["files"]["photo"][2]})
+                r.status_code = 200
+                r.json.return_value = {"server": 11, "photo": "", "hash": "h2"}
+            elif url == "https://pu.vk.com/shard_3":
+                upload_attempts.append({"url": url, "filename": kwargs["files"]["photo"][0], "mime": kwargs["files"]["photo"][2]})
+                r.status_code = 200
+                r.json.return_value = {"server": 12, "photo": '[{"photo":"ok"}]', "hash": "h3"}
+            elif "photos.saveWallPhoto" in url:
+                r.status_code = 200
+                r.raise_for_status = lambda: None
+                r.json.return_value = {"response": [{"owner_id": -237303605, "id": 999}]}
+            return r
+
+        monkeypatch.setattr(publisher.requests, "get", fake_get)
+        monkeypatch.setattr(publisher.requests, "post", fake_post)
+
+        attachment = publisher._upload_single_wall_photo(png_file, 237303605, "user-tok")
+        assert attachment == "photo-237303605_999"
+        assert len(server_calls) == 3
+        assert upload_attempts[0]["mime"] == "image/png"
+        assert upload_attempts[1]["mime"] == "image/jpeg"
+        assert upload_attempts[1]["filename"].endswith(".jpg")
+        assert upload_attempts[2]["mime"] == "image/jpeg"
+        assert not png_file.with_name(f"{png_file.stem}_vk_retry.jpg").exists()
+
+
+def test_vk_upload_single_wall_photo_retries_on_missing_server_or_hash(tmp_path, monkeypatch):
+    """Регрессия: при ответе pu.vk.com без server/hash (или не-dict JSON) шард повторяется без KeyError/AttributeError."""
+    png_file = tmp_path / "rgba_slide.png"
+    Image.new("RGBA", (320, 240), (15, 30, 45, 180)).save(png_file)
+
+    with ChannelContext(VK_SCRIPTS) as ctx:
+        config = ctx.import_mod("config")
+        publisher = ctx.import_mod("publisher")
+        monkeypatch.setattr(config, "VK_USER_TOKEN", "user-tok")
+        monkeypatch.setattr(publisher.time, "sleep", lambda s: None)
+
+        server_calls: list[str] = []
+
+        def fake_get(url, **kwargs):
+            idx = len(server_calls) + 1
+            shard_url = f"https://pu.vk.com/shard_{idx}"
+            server_calls.append(shard_url)
+            r = MagicMock()
+            r.raise_for_status = lambda: None
+            r.json.return_value = {"response": {"upload_url": shard_url}}
+            return r
+
+        def fake_post(url, **kwargs):
+            r = MagicMock()
+            r.status_code = 200
+            if url == "https://pu.vk.com/shard_1":
+                r.json.return_value = {"photo": '[{"photo":"ok"}]'}  # missing server & hash
+            elif url == "https://pu.vk.com/shard_2":
+                r.json.return_value = {"server": 10, "photo": '[{"photo":"ok"}]'}  # missing hash
+            elif url == "https://pu.vk.com/shard_3":
+                r.json.return_value = []  # non-dict JSON
+            elif url == "https://pu.vk.com/shard_4":
+                r.json.return_value = {"server": 12, "photo": '[{"photo":"ok"}]', "hash": "h4"}
+            elif "photos.saveWallPhoto" in url:
+                r.raise_for_status = lambda: None
+                r.json.return_value = {"response": [{"owner_id": -237303605, "id": 1001}]}
+            return r
+
+        monkeypatch.setattr(publisher.requests, "get", fake_get)
+        monkeypatch.setattr(publisher.requests, "post", fake_post)
+
+        attachment = publisher._upload_single_wall_photo(png_file, 237303605, "user-tok")
+        assert attachment == "photo-237303605_1001"
+        assert len(server_calls) == 4
+        assert not png_file.with_name(f"{png_file.stem}_vk_retry.jpg").exists()
+
+
+def test_vk_upload_single_wall_photo_retries_on_empty_save_and_bad_server_data(tmp_path, monkeypatch):
+    """Регрессия: не-dict server_data, не-dict response и пустой saveWallPhoto {"response": []} повторяются до 4 попыток."""
+    png_file = tmp_path / "slide_empty_save.png"
+    Image.new("RGB", (320, 240), (30, 50, 70)).save(png_file)
+
+    with ChannelContext(VK_SCRIPTS) as ctx:
+        config = ctx.import_mod("config")
+        publisher = ctx.import_mod("publisher")
+        monkeypatch.setattr(config, "VK_USER_TOKEN", "user-tok")
+        monkeypatch.setattr(publisher.time, "sleep", lambda s: None)
+
+        server_attempt = {"n": 0}
+        save_attempt = {"n": 0}
+
+        def fake_get(url, **kwargs):
+            server_attempt["n"] += 1
+            n = server_attempt["n"]
+            r = MagicMock()
+            r.raise_for_status = lambda: None
+            if n == 1:
+                r.json.return_value = []  # non-dict server_data
+            elif n == 2:
+                r.json.return_value = {"response": []}  # non-dict response
+            else:
+                r.json.return_value = {"response": {"upload_url": f"https://pu.vk.com/shard_{n}"}}
+            return r
+
+        def fake_post(url, **kwargs):
+            r = MagicMock()
+            r.status_code = 200
+            r.raise_for_status = lambda: None
+            if "pu.vk.com" in url:
+                r.json.return_value = {"server": 15, "photo": '[{"photo":"ok"}]', "hash": "h_ok"}
+            elif "photos.saveWallPhoto" in url:
+                save_attempt["n"] += 1
+                if save_attempt["n"] == 1:
+                    r.json.return_value = {"response": []}  # empty list, no "error"
+                else:
+                    r.json.return_value = {"response": [{"owner_id": -237303605, "id": 2002}]}
+            return r
+
+        monkeypatch.setattr(publisher.requests, "get", fake_get)
+        monkeypatch.setattr(publisher.requests, "post", fake_post)
+
+        attachment = publisher._upload_single_wall_photo(png_file, 237303605, "user-tok")
+        assert attachment == "photo-237303605_2002"
+        assert server_attempt["n"] == 4
+        assert save_attempt["n"] == 2
+        assert not png_file.with_name(f"{png_file.stem}_vk_retry.jpg").exists()
+

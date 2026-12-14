@@ -64,9 +64,9 @@ CHANNEL_HANDLES: dict[str, str] = {
 
 # Gemini model cascades (verified live models on user's GEMINI_API_KEY)
 EDITORIAL_PRO_MODELS: tuple[str, ...] = (
-    "gemini-3.1-pro-preview",
     "gemini-4-hydrogen",
     "gemini-4-carbon",
+    "gemini-3.1-pro-preview",
     "gemini-pro-latest",
     "gemini-2.5-pro",
 )

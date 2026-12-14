@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 
 # Базовая директория проекта и подключение общего ядра neuro_core
 BASE_DIR = Path(__file__).resolve().parent
-PROGRAMMING_DIR = Path(__file__).resolve().parents[3] / "Программирование"
+PROGRAMMING_DIR = Path(__file__).resolve().parents[4] / "Программирование"
 if str(PROGRAMMING_DIR) not in sys.path:
     sys.path.insert(0, str(PROGRAMMING_DIR))
 

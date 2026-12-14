@@ -109,51 +109,207 @@ def create_vk_poll(
     return None
 
 
+def _convert_to_jpeg_fallback(image_file: Path) -> Optional[Path]:
+    """Конвертирует изображение в RGB JPEG для повторной загрузки при сбое шарда pu.vk.com."""
+    try:
+        from PIL import Image
+
+        jpg_path = image_file.with_name(f"{image_file.stem}_vk_retry.jpg")
+        with Image.open(image_file) as im:
+            im.convert("RGB").save(jpg_path, format="JPEG", quality=92)
+        return jpg_path
+    except Exception as conv_err:
+        print(f"⚠️ Не удалось конвертировать {image_file.name} в JPEG ({conv_err}); используем исходный файл.")
+        return None
+
+
 def _upload_single_wall_photo(image_file: Path, group_id_int: int, upload_token: str) -> Optional[str]:
-    """Загружает одно изображение на стену группы VK и возвращает строку вложения photoX_Y."""
+    """
+    Загружает одно изображение на стену группы VK (до 4 попыток со свежим upload_url и JPEG-фоллбэком)
+    и возвращает строку вложения photoX_Y.
+    """
     using_user = bool(config.VK_USER_TOKEN and upload_token == config.VK_USER_TOKEN)
     upload_server_url = "https://api.vk.com/method/photos.getWallUploadServer"
+    save_photo_url = "https://api.vk.com/method/photos.saveWallPhoto"
     params = {
         "group_id": group_id_int,
         "access_token": upload_token,
         "v": "5.131",
     }
-    res = requests.get(upload_server_url, params=params, timeout=20)
-    res.raise_for_status()
-    server_data = res.json()
 
-    if "error" in server_data:
-        _handle_vk_api_error("photos.getWallUploadServer", server_data["error"], using_user_token=using_user)
+    temp_jpg: Optional[Path] = None
+    max_attempts = 4
+    try:
+        for attempt in range(1, max_attempts + 1):
+            try:
+                res = requests.get(upload_server_url, params=params, timeout=20)
+                res.raise_for_status()
+                server_data = res.json()
+            except Exception as srv_err:
+                print(f"⚠️ Попытка {attempt}/{max_attempts}: ошибка photos.getWallUploadServer ({srv_err})")
+                if attempt < max_attempts:
+                    time.sleep(1.5)
+                    continue
+                return None
+
+            if not isinstance(server_data, dict):
+                print(
+                    f"⚠️ Попытка {attempt}/{max_attempts}: невалидный тип ответа photos.getWallUploadServer "
+                    f"({type(server_data).__name__}), повторяем..."
+                )
+                if attempt < max_attempts:
+                    time.sleep(1.5)
+                    continue
+                return None
+
+            if "error" in server_data and isinstance(server_data["error"], dict):
+                err_code = server_data["error"].get("error_code")
+                _handle_vk_api_error("photos.getWallUploadServer", server_data["error"], using_user_token=using_user)
+                if err_code in (27, 5):
+                    return None
+                if attempt < max_attempts:
+                    time.sleep(1.5)
+                    continue
+                return None
+
+            resp_data = server_data.get("response")
+            if not isinstance(resp_data, dict) or not resp_data.get("upload_url"):
+                print(
+                    f"⚠️ Попытка {attempt}/{max_attempts}: в ответе photos.getWallUploadServer отсутствует upload_url, "
+                    "повторяем..."
+                )
+                if attempt < max_attempts:
+                    time.sleep(1.5)
+                    continue
+                return None
+
+            upload_url = resp_data["upload_url"]
+            upload_path = image_file
+            if attempt >= 2 and image_file.suffix.lower() not in (".jpg", ".jpeg"):
+                if temp_jpg is None:
+                    temp_jpg = _convert_to_jpeg_fallback(image_file)
+                if temp_jpg and temp_jpg.exists():
+                    upload_path = temp_jpg
+
+            ext = upload_path.suffix.lower() or ".jpg"
+            mime = "image/jpeg" if ext in (".jpg", ".jpeg") else "image/png"
+            field_filename = f"slide{ext}"
+
+            try:
+                with open(upload_path, "rb") as f:
+                    upload_res = requests.post(
+                        upload_url,
+                        files={"photo": (field_filename, f, mime)},
+                        timeout=30,
+                    )
+            except Exception as up_exc:
+                print(f"⚠️ Попытка {attempt}/{max_attempts}: ошибка отправки на pu.vk.com ({up_exc})")
+                if attempt < max_attempts:
+                    time.sleep(1.5)
+                    continue
+                return None
+
+            if upload_res.status_code != 200:
+                print(
+                    f"⚠️ Попытка {attempt}/{max_attempts}: шард VK вернул HTTP {upload_res.status_code}, "
+                    "запрашиваем свежий upload_url..."
+                )
+                if attempt < max_attempts:
+                    time.sleep(1.5)
+                    continue
+                return None
+
+            try:
+                upload_data = upload_res.json()
+            except Exception as json_err:
+                print(f"⚠️ Попытка {attempt}/{max_attempts}: невалидный JSON от шарда VK ({json_err})")
+                if attempt < max_attempts:
+                    time.sleep(1.5)
+                    continue
+                return None
+
+            if not isinstance(upload_data, dict):
+                print(
+                    f"⚠️ Попытка {attempt}/{max_attempts}: шард VK вернул не-dict JSON "
+                    f"({type(upload_data).__name__}), повторяем со свежим upload_url..."
+                )
+                if attempt < max_attempts:
+                    time.sleep(1.5)
+                    continue
+                return None
+
+            photo_payload = upload_data.get("photo")
+            server_id = upload_data.get("server")
+            upload_hash = upload_data.get("hash")
+            if not photo_payload or photo_payload in ("", "[]") or server_id is None or not upload_hash:
+                print(
+                    f"⚠️ Попытка {attempt}/{max_attempts}: шард VK вернул неполные данные "
+                    f"(photo={photo_payload!r}, server={server_id!r}, has_hash={bool(upload_hash)}), "
+                    "повторяем со свежим upload_url..."
+                )
+                if attempt < max_attempts:
+                    time.sleep(1.5)
+                    continue
+                return None
+
+            save_params = {
+                "group_id": group_id_int,
+                "server": server_id,
+                "photo": photo_payload,
+                "hash": upload_hash,
+                "access_token": upload_token,
+                "v": "5.131",
+            }
+            try:
+                save_res = requests.post(save_photo_url, data=save_params, timeout=20)
+                save_res.raise_for_status()
+                save_data = save_res.json()
+            except Exception as save_err:
+                print(f"⚠️ Попытка {attempt}/{max_attempts}: ошибка photos.saveWallPhoto ({save_err})")
+                if attempt < max_attempts:
+                    time.sleep(1.5)
+                    continue
+                return None
+
+            if not isinstance(save_data, dict):
+                print(
+                    f"⚠️ Попытка {attempt}/{max_attempts}: невалидный тип ответа photos.saveWallPhoto "
+                    f"({type(save_data).__name__}), повторяем..."
+                )
+                if attempt < max_attempts:
+                    time.sleep(1.5)
+                    continue
+                return None
+
+            save_resp = save_data.get("response")
+            if isinstance(save_resp, list) and len(save_resp) > 0 and isinstance(save_resp[0], dict):
+                photo_info = save_resp[0]
+                return f"photo{photo_info['owner_id']}_{photo_info['id']}"
+            if "error" in save_data and isinstance(save_data["error"], dict):
+                err_code = save_data["error"].get("error_code")
+                _handle_vk_api_error("photos.saveWallPhoto", save_data["error"], using_user_token=using_user)
+                if err_code in (27, 5):
+                    return None
+                if attempt < max_attempts:
+                    time.sleep(1.5)
+                    continue
+                return None
+
+            print(
+                f"⚠️ Попытка {attempt}/{max_attempts}: photos.saveWallPhoto вернул пустой ответ "
+                f"({save_data!r}), повторяем со свежим upload_url..."
+            )
+            if attempt < max_attempts:
+                time.sleep(1.5)
+                continue
+            return None
         return None
-
-    if "response" not in server_data:
-        return None
-
-    upload_url = server_data["response"]["upload_url"]
-    with open(image_file, "rb") as f:
-        upload_res = requests.post(upload_url, files={"photo": f}, timeout=30)
-    upload_res.raise_for_status()
-    upload_data = upload_res.json()
-
-    save_photo_url = "https://api.vk.com/method/photos.saveWallPhoto"
-    save_params = {
-        "group_id": group_id_int,
-        "server": upload_data["server"],
-        "photo": upload_data["photo"],
-        "hash": upload_data["hash"],
-        "access_token": upload_token,
-        "v": "5.131",
-    }
-    save_res = requests.post(save_photo_url, data=save_params, timeout=20)
-    save_res.raise_for_status()
-    save_data = save_res.json()
-
-    if "response" in save_data and len(save_data["response"]) > 0:
-        photo_info = save_data["response"][0]
-        return f"photo{photo_info['owner_id']}_{photo_info['id']}"
-    if "error" in save_data:
-        _handle_vk_api_error("photos.saveWallPhoto", save_data["error"], using_user_token=using_user)
-    return None
+    finally:
+        if temp_jpg and temp_jpg.exists():
+            try:
+                temp_jpg.unlink()
+            except Exception:
+                pass
 
 
 def upload_vk_video(

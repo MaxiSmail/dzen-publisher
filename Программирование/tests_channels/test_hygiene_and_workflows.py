@@ -84,6 +84,14 @@ def test_github_workflows_valid_and_compliant():
     assert "topic_memory.json" in dzen_raw
     assert "archive/*.json" in dzen_raw
 
+    for wf_name in ("dzen_publisher.yml", "telegram_autopilot.yml", "vk_publisher.yml"):
+        raw = (wf_dir / wf_name).read_text(encoding="utf-8")
+        assert "git-auto-commit-action" not in raw, f"{wf_name} still uses git-auto-commit-action"
+        assert "git diff --cached --quiet" in raw
+        assert 'git add "' in raw
+        assert "shopt -s nullglob" in raw
+        assert "git pull --rebase" in raw
+
     setup_path = wf_dir / "telegram_bot_webhook_setup.yml"
     assert setup_path.is_file()
     setup_raw = setup_path.read_text(encoding="utf-8")

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from neuro_core.config_shared import (
     BRAND_NAME,
+    DEFAULT_PRO_MODEL,
     DZEN_HANDLE,
     NEURO_CORE_DIR,
     TELEGRAM_CHANNEL,
@@ -29,11 +30,12 @@ def test_shared_paths_and_brand_tokens(monkeypatch) -> None:
 
     monkeypatch.delenv("GEMINI_PRO_MODEL", raising=False)
     monkeypatch.delenv("GEMINI_VISION_MODEL", raising=False)
+    assert DEFAULT_PRO_MODEL == "gemini-4-hydrogen"
     cascade = get_editorial_model_cascade()
     assert cascade == [
-        "gemini-3.1-pro-preview",
         "gemini-4-hydrogen",
         "gemini-4-carbon",
+        "gemini-3.1-pro-preview",
         "gemini-pro-latest",
         "gemini-2.5-pro",
         "gemini-3.8-flash",
