@@ -25,5 +25,19 @@
     "link": "https://github.com/cobusgreyling/loop-engineering",
     "views": 0,
     "forwards": 0
+  },
+  {
+    "timestamp": 1797292825,
+    "title": "ByteChef: open-source ИИ-агенты и embedded-iPaaS под Apache 2.0",
+    "tags": [
+      "bytechef",
+      "ai_agents",
+      "automation",
+      "opensource",
+      "ipaas"
+    ],
+    "link": "https://github.com/bytechefhq/bytechef",
+    "views": 0,
+    "forwards": 0
   }
 ]

@@ -74,5 +74,24 @@
     ],
     "channel": "vk",
     "published_at": "2026-12-14T02:38:10+00:00"
+  },
+  {
+    "id": "b247b593d624",
+    "url": "https://github.com/bytechefhq/bytechef",
+    "title": "ByteChef: open-source ИИ-агенты и embedded-iPaaS под Apache 2.0",
+    "topic_key": "apache-bytechef-embedded-ipaas-open-source-ии-агенты-ai-agents",
+    "keywords": [
+      "ai",
+      "ai-agents",
+      "api",
+      "automation",
+      "embedded-ipaas",
+      "bytechef",
+      "ai_agents",
+      "opensource",
+      "ipaas"
+    ],
+    "channel": "telegram",
+    "published_at": "2026-12-15T00:00:25+00:00"
   }
 ]
