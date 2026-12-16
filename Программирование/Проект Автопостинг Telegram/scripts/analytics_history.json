@@ -39,5 +39,19 @@
     "link": "https://github.com/bytechefhq/bytechef",
     "views": 0,
     "forwards": 0
+  },
+  {
+    "timestamp": 1797385893,
+    "title": "Dify: промышленное развертывание агентных пайплайнов и RAG",
+    "tags": [
+      "ai_agents",
+      "rag",
+      "dify",
+      "selfhosted",
+      "automation"
+    ],
+    "link": "https://github.com/langgenius/dify",
+    "views": 0,
+    "forwards": 0
   }
 ]

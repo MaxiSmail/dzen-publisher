@@ -130,5 +130,25 @@
     ],
     "channel": "dzen",
     "published_at": "2026-12-15T07:53:18+00:00"
+  },
+  {
+    "id": "e7fd0cd84b57",
+    "url": "https://github.com/langgenius/dify",
+    "title": "Dify: промышленное развертывание агентных пайплайнов и RAG",
+    "topic_key": "dify-rag-агентных-пайплайнов-промышленное-agent",
+    "keywords": [
+      "agent",
+      "agentic-ai",
+      "agentic-framework",
+      "agentic-workflow",
+      "ai",
+      "ai_agents",
+      "rag",
+      "dify",
+      "selfhosted",
+      "automation"
+    ],
+    "channel": "telegram",
+    "published_at": "2026-12-16T01:51:33+00:00"
   }
 ]
