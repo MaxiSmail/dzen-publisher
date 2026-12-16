@@ -40,5 +40,12 @@
     "title": "Роль в промпте: рабочий инструмент или устаревший ритуал в редакторских пайплайнах",
     "mode": "dzen_adaptation",
     "published_at": "2026-12-16T02:44:50+00:00"
+  },
+  {
+    "url": "https://github.com/iflytek/astron-rpa",
+    "key": "https://github.com/iflytek/astron-rpa",
+    "title": "Astron-RPA: развертывание агентной автоматизации на Python",
+    "mode": "own_rss",
+    "published_at": "2026-12-16T17:57:02+00:00"
   }
 ]
