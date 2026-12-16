@@ -53,5 +53,19 @@
     "link": "https://github.com/langgenius/dify",
     "views": 0,
     "forwards": 0
+  },
+  {
+    "timestamp": 1797438927,
+    "title": "Автономный ресёч данных: пайплайн GPT-Researcher",
+    "tags": [
+      "gptresearcher",
+      "aiagents",
+      "automation",
+      "llm",
+      "deepresearch"
+    ],
+    "link": "https://github.com/assafelovic/gpt-researcher",
+    "views": 0,
+    "forwards": 0
   }
 ]
