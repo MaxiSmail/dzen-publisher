@@ -54,5 +54,12 @@
     "title": "Каталог из 2036 готовых API для автономных ИИ-агентов и MCP-серверов",
     "mode": "own_rss",
     "published_at": "2026-12-17T14:06:42+00:00"
+  },
+  {
+    "url": "https://habr.com/ru/articles/1121634/?utm_campaign=1121634&utm_source=habrahabr&utm_medium=rss",
+    "key": "https://habr.com/ru/articles/1121634/?utm_campaign=1121634&utm_source=habrahabr&utm_medium=rss",
+    "title": "FinContext MCP: self-hosted MCP-сервер с остатками, платежами и кассовым разрывом",
+    "mode": "own_rss",
+    "published_at": "2026-12-17T18:51:51+00:00"
   }
 ]
