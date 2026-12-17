@@ -113,7 +113,7 @@ def test_dzen_image_generator_and_visuals_acceptance(tmp_path: Path, monkeypatch
             use_remote_apis=False,
         )
         assert cover_path.is_file() and cover_path.stat().st_size > 10_240
-        assert 1 <= len(inline_images) <= 2
+        assert 1 <= len(inline_images) <= 3
         for inline in inline_images:
             assert inline.is_file() and inline.stat().st_size > 10_240
 
@@ -323,7 +323,8 @@ def test_telegram_post_lead_magnet_and_weekly_report(tmp_path: Path, monkeypatch
         assert check_telegram_html_budget(lm_text, max_len=1024) == []
         assert check_no_closing_question(lm_text) == []
         assert "inline_keyboard" in markup
-        assert "start=prompts2026" in markup["inline_keyboard"][0][0]["url"]
+        assert "dzen.ru/neuro_hacks_ai" in markup["inline_keyboard"][0][0]["url"]
+        assert "OtchetDzenBot" not in lm_text
 
         sent_calls: list[dict] = []
         monkeypatch.setattr(
@@ -540,24 +541,25 @@ def _parse_yaml_with_fallback(raw: str) -> dict | None:
 
 def test_github_workflows_compliance_and_cadence() -> None:
     expected = {
-        "dzen_publisher.yml": "0 10 * * 1,3,5,0",
-        "telegram_autopilot.yml": "0 6 * * *",
-        "vk_publisher.yml": "0 7 * * *",
-        "telegram_weekly_analytics.yml": "0 6 * * 1",
+        "dzen_publisher.yml": ["0 10 * * 1,3,5,0"],
+        "telegram_autopilot.yml": ["0 6 * * *", "0 14 * * 2,5", "0 14 * * 3,0"],
+        "vk_publisher.yml": ["0 7 * * *"],
+        "telegram_weekly_analytics.yml": ["0 6 * * 1"],
     }
 
-    for fname, cron in expected.items():
+    for fname, expected_crons in expected.items():
         wf_path = WORKFLOWS_DIR / fname
         assert wf_path.is_file(), f"Missing workflow: {wf_path}"
         raw = wf_path.read_text(encoding="utf-8")
-        assert cron in raw, f"Expected cron '{cron}' missing in {fname}"
+        for cron in expected_crons:
+            assert cron in raw, f"Expected cron '{cron}' missing in {fname}"
 
         parsed = _parse_yaml_with_fallback(raw)
         if parsed is not None:
             on_sec = parsed.get("on") or parsed.get(True)
             assert on_sec is not None
             crons = [item.get("cron") for item in (on_sec.get("schedule") or [])]
-            assert crons == [cron]
+            assert crons == expected_crons
 
     vk_raw = (WORKFLOWS_DIR / "vk_publisher.yml").read_text(encoding="utf-8")
     assert "CURRENT_HOUR" not in vk_raw

@@ -5,12 +5,13 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from typing import Any, Callable, Iterable
 
 from neuro_core.config_shared import (
     BRAND_NAME,
+    DZEN_URL,
     TELEGRAM_CHANNEL,
-    TELEGRAM_LEAD_BOT_URL,
     TELEGRAM_URL,
     get_editorial_model_cascade,
     get_env,
@@ -96,19 +97,27 @@ def call_with_model_cascade(
     llm_fn: LLMCallable | None = None,
     models: list[str] | None = None,
 ) -> tuple[str, str]:
-    """Call LLM across configured model cascade, falling back on 404/429/503."""
+    """Call LLM across configured model cascade, retrying transient 503 spikes and falling back on 404/429/503."""
     caller = llm_fn or _default_gemini_call
     cascade = models or get_editorial_model_cascade()
     last_exc: Exception | None = None
+    max_503_retries = 1 if llm_fn is None else 0
     for model in cascade:
-        try:
-            raw = caller(model, system_prompt, user_prompt)
-            return raw, model
-        except Exception as exc:
-            last_exc = exc
-            logger.warning("Editorial model %s failed: %s", model, exc)
-            if not _is_retryable_model_error(exc) and llm_fn is not None:
-                raise
+        for retry in range(max_503_retries + 1):
+            try:
+                raw = caller(model, system_prompt, user_prompt)
+                return raw, model
+            except Exception as exc:
+                last_exc = exc
+                msg = str(exc).lower()
+                if retry < max_503_retries and ("503" in msg or "unavailable" in msg):
+                    logger.warning("Editorial model %s returned 503, retrying in 8s...", model)
+                    time.sleep(8)
+                    continue
+                logger.warning("Editorial model %s failed: %s", model, exc)
+                if not _is_retryable_model_error(exc) and llm_fn is not None:
+                    raise
+                break
     raise EditorialError(f"All editorial models failed: {last_exc}")
 
 
@@ -181,13 +190,19 @@ def _build_editor_system_prompt(channel: ChannelType) -> str:
     if channel == ChannelType.DZEN:
         return common + (
             "\nФОРМАТ ДЛЯ ДЗЕН (строго JSON):\n"
-            "- Длина `body`: 3000–5500 символов.\n"
+            "- Длина `body`: 3200–5500 символов.\n"
             "- Подзаголовки оформляй как `## Заголовок` в Title/Sentence case (НЕ КАПСОМ).\n"
             "- Готовые промпты оборачивай в `[PROMPT]...[/PROMPT]`.\n"
-            "- Вставь маркеры `[[VISUAL_1]]` и `[[VISUAL_2]]` на отдельных строках для инфографики/схем.\n"
+            "- ОБЯЗАТЕЛЬНО разбавляй текст визуалами: вставь маркеры `[[VISUAL_1]]`, `[[VISUAL_2]]` и `[[VISUAL_3]]` "
+            "на отдельных строках равномерно между разделами (ритм: введение → раздел → [[VISUAL_1]] → раздел → [[VISUAL_2]] → раздел → [[VISUAL_3]] → вывод).\n"
             "- Никаких Markdown-ссылок `[текст](url)` — только чистый текст и голые URL.\n"
-            f"- В финале дай спокойный экспертный вывод (без вопроса!) и лид-магнит на {TELEGRAM_CHANNEL} ({TELEGRAM_LEAD_BOT_URL}).\n"
-            "- Поля JSON: title, body, tags (list), image_prompt, visuals (list из 2-3 объектов: cover + 1-2 dzen_diagram/dzen_comparison)."
+            "- НИКАКИХ ссылок на ботов (запрещено упоминать OtchetDzenBot или любые боты).\n"
+            f"- В финале дай спокойный экспертный вывод (без вопроса!) и направь читателей за шпаргалками, документами промптов и короткими видео прямо в наш Telegram-канал {TELEGRAM_CHANNEL}: {TELEGRAM_URL}\n"
+            "- Поля JSON: title, body, tags (list), image_prompt, visuals (list из 4 объектов: "
+            "1) kind='dzen_cover' с flux_scene на английском строго по теме статьи; "
+            "2) kind='dzen_diagram' (для [[VISUAL_1]]: реальная схема процесса/архитектуры с 3–4 конкретными шагами из статьи); "
+            "3) kind='flux_photo' (для [[VISUAL_2]]: вторая тематическая документальная иллюстрация на английском в flux_scene); "
+            "4) kind='dzen_diagram' или 'dzen_comparison' (для [[VISUAL_3]]: практический чек-лист/таблица сравнения/ключевой промпт))."
         )
 
     if channel == ChannelType.TELEGRAM:
@@ -196,7 +211,7 @@ def _build_editor_system_prompt(channel: ChannelType) -> str:
             "- `body`: от 520 до 760 символов с HTML-разметкой (<b>, <i>, <code>), чтобы итоговая подпись к sendPhoto "
             "(body + ссылка на источник + CTA канала) строго уложилась в <= 1024 символа!\n"
             "- Дай практический разбор + 1–2 готовых промпта в тегах <code>...</code>.\n"
-            "- Финал: чёткий практический вывод без вопросительных знаков.\n"
+            "- Финал: чёткий практический вывод без вопросительных знаков и без ссылок на ботов.\n"
             "- Поля JSON: title, body, tags (list), image_prompt, visuals (1 объект kind='tg_card' с title, subtitle, steps, code_snippet)."
         )
 
@@ -204,12 +219,16 @@ def _build_editor_system_prompt(channel: ChannelType) -> str:
         "\nФОРМАТ ДЛЯ ВКОНТАКТЕ (строго JSON):\n"
         "- Длина `body`: от 1000 до 1900 символов.\n"
         "- ТОЛЬКО чистый текст: НИКАКИХ HTML-тегов (<b>, <code>), НИКАКИХ `>>>` в начале строк, без злоупотребления КАПСОМ.\n"
-        "- Заголовки разделов в обычном регистре, списки через `•` или `1.`, блок промпта оформляй через `Промпт:` и отступ.\n"
-        f"- В конце — практический вывод (БЕЗ вопроса!) и ссылка на лид-магнит в Telegram: {TELEGRAM_LEAD_BOT_URL}.\n"
+        "- Заголовки разделов в обычном регистре, списки через `•` или `1.`, короткие читабельные абзацы, блок промпта через `Промпт:` и отступ.\n"
+        "- КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО упоминать любых Telegram-ботов (включая OtchetDzenBot).\n"
+        f"- В конце — практический вывод (БЕЗ вопроса!) и ссылки на наши каналы: "
+        f"шпаргалки, документы промптов и видео в Telegram-канале {TELEGRAM_CHANNEL} ({TELEGRAM_URL}), "
+        f"а полные подробные статьи — в Дзене ({DZEN_URL}).\n"
         "- Отдельно укажи `poll_question` (до 80 симв.) и `poll_options` (3–4 варианта до 35 симв.) для API-опроса.\n"
         "- Поля JSON: title, body, tags (list), image_prompt, poll_question, poll_options, "
-        "visuals (3 объекта kind='vk_carousel'; каждый ОБЯЗАТЕЛЬНО содержит: title, subtitle, "
-        "bullets (список из 2–3 конкретных тезисов) или steps (2–3 шага) или code_snippet, slide_index, slide_total)."
+        "visuals (4 объекта: 1-й — тематическая иллюстрация kind='flux_photo' с flux_scene на английском по теме поста; "
+        "затем 3 объекта kind='vk_carousel', каждый ОБЯЗАТЕЛЬНО содержит: title, subtitle, "
+        "bullets (2–3 конкретных тезиса) или steps (2–3 шага) или code_snippet, slide_index, slide_total)."
     )
 
 
@@ -258,7 +277,65 @@ def _coerce_visual_dict(item: dict[str, Any], default_kind: VisualKind | None = 
     return mapped
 
 
-def _normalize_visuals(raw_visuals: Any, channel: ChannelType, title: str, body: str) -> list[VisualSpec]:
+def _clip_words_clean(text: str, max_len: int) -> str:
+    clean = " ".join((text or "").split()).strip()
+    if len(clean) <= max_len:
+        return clean
+    cut = clean[:max_len].rstrip(" ,.;:—-")
+    if " " in cut:
+        cand = cut.rsplit(" ", 1)[0].rstrip(" ,.;:—-")
+        if len(cand) >= max(10, max_len // 3):
+            return cand
+    return cut
+
+
+def _sanitize_bot_links(text: str) -> str:
+    """Replace any stray Telegram bot URLs (?start=prompts2026 / OtchetDzenBot) with direct channel URL."""
+    cleaned = re.sub(
+        r"https?://t\.me/[A-Za-z0-9_]*[Bb]ot\b(?:\?[^\s)<\"']*)?",
+        TELEGRAM_URL,
+        text or "",
+    )
+    cleaned = re.sub(
+        r"https?://t\.me/neuro_tech2026\?start=[^\s)<\"']*",
+        TELEGRAM_URL,
+        cleaned,
+    )
+    cleaned = re.sub(r"@OtchetDzenBot\b", TELEGRAM_CHANNEL, cleaned, flags=re.IGNORECASE)
+    return cleaned
+
+
+def _ensure_dzen_visual_markers(body: str, inline_count: int = 3) -> str:
+    """Ensure [[VISUAL_1]]..[[VISUAL_N]] appear evenly across Dzen sections (text -> visual -> text -> visual)."""
+    if inline_count <= 0:
+        return body
+    missing = [idx for idx in range(1, inline_count + 1) if f"[[VISUAL_{idx}]]" not in body]
+    if not missing:
+        return body
+
+    paragraphs = [p for p in re.split(r"\n\s*\n", body.strip()) if p.strip()]
+    if len(paragraphs) < 2:
+        return body + "\n\n" + "\n\n".join(f"[[VISUAL_{idx}]]" for idx in missing)
+
+    # Spread missing markers evenly across the middle paragraphs (never before intro or after final CTA)
+    total = len(paragraphs)
+    insert_positions: list[tuple[int, int]] = []
+    for pos_i, vis_idx in enumerate(missing, start=1):
+        slot = max(1, min(total - 1, round(total * pos_i / (len(missing) + 1))))
+        insert_positions.append((slot, vis_idx))
+
+    for slot, vis_idx in sorted(insert_positions, key=lambda x: x[0], reverse=True):
+        paragraphs.insert(slot, f"[[VISUAL_{vis_idx}]]")
+    return "\n\n".join(paragraphs)
+
+
+def _normalize_visuals(
+    raw_visuals: Any,
+    channel: ChannelType,
+    title: str,
+    body: str,
+    image_prompt: str = "",
+) -> list[VisualSpec]:
     visuals: list[VisualSpec] = []
     default_kind = (
         VisualKind.VK_CAROUSEL
@@ -277,45 +354,114 @@ def _normalize_visuals(raw_visuals: Any, channel: ChannelType, title: str, body:
             except Exception:
                 continue
 
-    if channel == ChannelType.DZEN and len(visuals) < 2:
-        if not any(v.kind in (VisualKind.FLUX_PHOTO, VisualKind.DZEN_COVER) for v in visuals):
+    body_snippets = _extract_body_snippets(body, max_items=9)
+    short_title = _clip_words_clean(title, 44)
+
+    if channel == ChannelType.DZEN:
+        # Ensure rich 4-visual rhythm: Cover FLUX + Diagram 1 + Thematic FLUX 2 + Checklist/Summary Diagram 3
+        if not visuals or visuals[0].kind not in (VisualKind.FLUX_PHOTO, VisualKind.DZEN_COVER):
             visuals.insert(
                 0,
                 VisualSpec(
                     kind=VisualKind.DZEN_COVER,
-                    title=title,
+                    title=_clip_words_clean(title, 76),
                     subtitle="Практический разбор и рабочие промпты",
                     badge=f"{BRAND_NAME} • dzen.ru/neuro_hacks_ai",
+                    flux_scene=image_prompt,
                     theme=ThemeMode.DARK,
                     width=1280,
                     height=720,
                 ),
             )
-        while len(visuals) < 2:
+        else:
+            cover = visuals[0]
+            visuals[0] = cover.model_copy(
+                update={
+                    "title": _clip_words_clean(cover.title or title, 76),
+                    "flux_scene": cover.flux_scene or image_prompt,
+                    "width": 1280,
+                    "height": 720,
+                }
+            )
+
+        if len(visuals) < 2:
+            steps_1 = body_snippets[:3] or [
+                "Сбор входных данных и чёткой постановки задачи",
+                "Настройка системного промпта и параметров модели",
+                "Проверка результата по критериям и интеграция",
+            ]
             visuals.append(
                 VisualSpec(
                     kind=VisualKind.DZEN_DIAGRAM,
-                    title=f"Схема процесса: {title[:48]}",
-                    subtitle="Пошаговый пайплайн внедрения",
+                    title=f"Схема процесса: {short_title}",
+                    subtitle="Ключевые этапы внедрения",
                     badge=f"{BRAND_NAME} • dzen.ru/neuro_hacks_ai",
-                    steps=[
-                        "1. Подготовка входных данных и контекста",
-                        "2. Настройка системного промпта и модели",
-                        "3. Автопроверка результата и интеграция в процесс",
-                    ],
-                    theme=ThemeMode.LIGHT if len(visuals) % 2 == 1 else ThemeMode.DARK,
+                    steps=steps_1[:3],
+                    theme=ThemeMode.LIGHT,
                     width=1280,
                     height=720,
                 )
             )
+        if len(visuals) < 3:
+            second_scene = (
+                f"{image_prompt}, second angle close-up editorial view, architectural workspace details, soft natural light"
+                if image_prompt
+                else "Clean modern engineering desk close-up with notebook diagram and matte laptop, soft daylight, documentary photography"
+            )
+            visuals.append(
+                VisualSpec(
+                    kind=VisualKind.FLUX_PHOTO,
+                    title=f"Разбор на практике: {short_title}",
+                    subtitle="Прикладной сценарий применения",
+                    badge=f"{BRAND_NAME} • dzen.ru/neuro_hacks_ai",
+                    flux_scene=second_scene,
+                    theme=ThemeMode.DARK,
+                    width=1280,
+                    height=720,
+                )
+            )
+        if len(visuals) < 4:
+            steps_3 = body_snippets[3:6] or body_snippets[:3] or [
+                "Проверьте входной контекст и ограничения формата",
+                "Запустите шаблон промпта на тестовом кейсе",
+                "Зафиксируйте метрики качества и перенесите в работу",
+            ]
+            visuals.append(
+                VisualSpec(
+                    kind=VisualKind.DZEN_DIAGRAM,
+                    title="Чек-лист внедрения",
+                    subtitle=f"Шпаргалка по теме: {short_title}",
+                    badge=f"{BRAND_NAME} • dzen.ru/neuro_hacks_ai",
+                    steps=steps_3[:3],
+                    footer_cta=f"Шпаргалки и видео: {TELEGRAM_CHANNEL}",
+                    theme=ThemeMode.DARK,
+                    width=1280,
+                    height=720,
+                )
+            )
+        # Clean word boundaries across all Dzen visuals
+        cleaned_dzen: list[VisualSpec] = []
+        for idx, spec in enumerate(visuals[:4]):
+            cleaned_dzen.append(
+                spec.model_copy(
+                    update={
+                        "title": _clip_words_clean(spec.title or title, 72),
+                        "subtitle": _clip_words_clean(spec.subtitle or "", 104),
+                        "width": 1280,
+                        "height": 720,
+                    }
+                )
+            )
+        visuals = cleaned_dzen
     elif channel == ChannelType.TELEGRAM and not visuals:
         visuals.append(
             VisualSpec(
                 kind=VisualKind.TG_CARD,
-                title=title,
+                title=_clip_words_clean(title, 72),
                 subtitle="Практический разбор",
                 badge=f"{BRAND_NAME} • {TELEGRAM_CHANNEL}",
-                steps=[
+                steps=body_snippets[:3]
+                or [
                     "Постановка задачи и выбор инструмента",
                     "Рабочий промпт для копирования",
                     "Контроль качества на выходе",
@@ -326,13 +472,23 @@ def _normalize_visuals(raw_visuals: Any, channel: ChannelType, title: str, body:
             )
         )
     elif channel == ChannelType.VK and len(visuals) < 2:
-        slides = [
+        visuals = [
+            VisualSpec(
+                kind=VisualKind.FLUX_PHOTO,
+                title=_clip_words_clean(title, 72),
+                subtitle="Тематическая обложка",
+                badge=f"{BRAND_NAME} • vk.com/neuro_tech2026",
+                flux_scene=image_prompt,
+                theme=ThemeMode.DARK,
+                width=1080,
+                height=1080,
+            ),
             VisualSpec(
                 kind=VisualKind.VK_CAROUSEL,
-                title=title,
-                subtitle="Практический гайд без воды",
+                title=_clip_words_clean(title, 68),
+                subtitle="Ключевые факты без воды",
                 badge=f"{BRAND_NAME} • vk.com/neuro_tech2026",
-                bullets=["Конкретные шаги внедрения", "Проверенный промпт", "Критерии качества"],
+                bullets=body_snippets[:3] or ["Конкретные шаги внедрения", "Проверенный промпт", "Критерии качества"],
                 slide_index=1,
                 slide_total=3,
                 theme=ThemeMode.DARK,
@@ -344,7 +500,8 @@ def _normalize_visuals(raw_visuals: Any, channel: ChannelType, title: str, body:
                 title="Пошаговый алгоритм",
                 subtitle="От запуска до результата",
                 badge=f"{BRAND_NAME} • vk.com/neuro_tech2026",
-                steps=[
+                steps=body_snippets[3:6]
+                or [
                     "Соберите минимальный набор входных данных",
                     "Запустите шаблон промпта с чётким форматом вывода",
                     "Проверьте результат по чек-листу",
@@ -357,11 +514,14 @@ def _normalize_visuals(raw_visuals: Any, channel: ChannelType, title: str, body:
             ),
             VisualSpec(
                 kind=VisualKind.VK_CAROUSEL,
-                title="Готовые материалы",
-                subtitle="Промпт-паки и обновления",
+                title="Шпаргалки, файлы и видео",
+                subtitle="Дополнительные материалы канала",
                 badge=f"{BRAND_NAME} • vk.com/neuro_tech2026",
-                bullets=["Регулярные разборы инструментов", "Шаблоны для работы и бизнеса"],
-                footer_cta=f"Забрать шаблоны: {TELEGRAM_CHANNEL}",
+                bullets=[
+                    "Готовые документы с промптами и короткими видео — в Telegram @neuro_tech2026",
+                    "Подробные разборы и схемы — в Дзене dzen.ru/neuro_hacks_ai",
+                ],
+                footer_cta=f"Плюшки и видео: {TELEGRAM_CHANNEL}",
                 slide_index=3,
                 slide_total=3,
                 theme=ThemeMode.DARK,
@@ -369,16 +529,30 @@ def _normalize_visuals(raw_visuals: Any, channel: ChannelType, title: str, body:
                 height=1080,
             ),
         ]
-        visuals = slides
     elif channel == ChannelType.VK:
-        # Ensure every VK carousel slide is richly populated (never a bare title-only card)
-        body_snippets = _extract_body_snippets(body, max_items=9)
-        total = min(len(visuals), 4)
+        # Preserve optional leading FLUX thematic photo (1080x1080) and richly populate all VK carousel slides
+        flux_items = [v for v in visuals if v.kind in (VisualKind.FLUX_PHOTO, VisualKind.DZEN_COVER)][:1]
+        carousel_items = [v for v in visuals if v.kind not in (VisualKind.FLUX_PHOTO, VisualKind.DZEN_COVER)]
         enriched: list[VisualSpec] = []
-        for idx, spec in enumerate(visuals[:total], start=1):
+        for f_spec in flux_items:
+            enriched.append(
+                f_spec.model_copy(
+                    update={
+                        "kind": VisualKind.FLUX_PHOTO,
+                        "title": _clip_words_clean(f_spec.title or title, 68),
+                        "flux_scene": f_spec.flux_scene or image_prompt,
+                        "width": 1080,
+                        "height": 1080,
+                    }
+                )
+            )
+        max_carousel = 4 - len(enriched)
+        total = min(len(carousel_items), max_carousel)
+        for idx, spec in enumerate(carousel_items[:total], start=1):
             has_body_content = bool(spec.bullets or spec.steps or spec.code_snippet)
             updates: dict[str, Any] = {
                 "kind": VisualKind.VK_CAROUSEL,
+                "title": _clip_words_clean(spec.title or title, 68),
                 "slide_index": idx,
                 "slide_total": total,
                 "width": 1080,
@@ -404,7 +578,7 @@ def _normalize_visuals(raw_visuals: Any, channel: ChannelType, title: str, body:
                     ]
                 updates["bullets"] = chunk[:3]
             if idx == total and not spec.footer_cta:
-                updates["footer_cta"] = f"Промпты и шаблоны: {TELEGRAM_CHANNEL}"
+                updates["footer_cta"] = f"Плюшки, файлы и видео: {TELEGRAM_CHANNEL}"
             enriched.append(spec.model_copy(update=updates))
         visuals = enriched
 
@@ -419,23 +593,26 @@ def _build_draft_from_payload(
     model_used: str,
 ) -> EditorialDraft:
     title = str(payload.get("title") or scout_item.title).strip()
-    body = str(payload.get("body") or payload.get("content") or payload.get("formatted_text") or "").strip()
-    if channel == ChannelType.DZEN:
-        body = sanitize_dzen_markdown_links(body)
-
-    if channel == ChannelType.TELEGRAM:
-        cta = f'⚡ <a href="{TELEGRAM_URL}">{BRAND_NAME}</a> | 🎁 <a href="{TELEGRAM_LEAD_BOT_URL}">Промпты</a>'
-        assembled = assemble_telegram_caption(body, source_url=scout_item.url, cta_html=cta)
-    else:
-        assembled = body
-
+    body = _sanitize_bot_links(
+        str(payload.get("body") or payload.get("content") or payload.get("formatted_text") or "").strip()
+    )
     tags = [str(t).strip().lstrip("#") for t in (payload.get("tags") or []) if str(t).strip()]
     image_prompt = str(
         payload.get("image_prompt")
         or "Minimalist architectural workspace desk, brushed aluminum laptop, paper notebook, soft natural window daylight, documentary photography, shallow depth of field"
     ).strip()
 
-    visuals = _normalize_visuals(payload.get("visuals"), channel, title, body)
+    visuals = _normalize_visuals(payload.get("visuals"), channel, title, body, image_prompt=image_prompt)
+    if channel == ChannelType.DZEN:
+        body = sanitize_dzen_markdown_links(body)
+        body = _ensure_dzen_visual_markers(body, inline_count=max(0, len(visuals) - 1))
+
+    if channel == ChannelType.TELEGRAM:
+        cta = f'⚡ <a href="{TELEGRAM_URL}">{BRAND_NAME}</a> | 📖 <a href="{DZEN_URL}">Статьи в Дзене</a>'
+        assembled = assemble_telegram_caption(body, source_url=scout_item.url, cta_html=cta)
+    else:
+        assembled = body
+
     poll_question = str(payload.get("poll_question") or "").strip()
     poll_options = [str(o).strip() for o in (payload.get("poll_options") or []) if str(o).strip()][:4]
 

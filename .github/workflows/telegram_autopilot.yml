@@ -2,9 +2,23 @@ name: Telegram AI Channel Auto Poster
 
 on:
   schedule:
-    # Запуск 1 раз в день в 06:00 UTC (09:00 МСК)
+    # Ежедневный пост в канал @neuro_tech2026 в 06:00 UTC (09:00 МСК)
     - cron: '0 6 * * *'
+    # Короткое 9:16 видео с озвучкой по Вт и Пт в 14:00 UTC (17:00 МСК)
+    - cron: '0 14 * * 2,5'
+    # Полезный документ-шпаргалка по Ср и Вс в 14:00 UTC (17:00 МСК)
+    - cron: '0 14 * * 3,0'
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Режим: post (статья/карточка), goodies (файл-шпаргалка) или video (9:16 ролик)'
+        required: true
+        type: choice
+        options:
+          - post
+          - goodies
+          - video
+        default: post
 
 jobs:
   autopost:
@@ -33,14 +47,27 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_CHANNEL_ID: "@neuro_tech2026"
+          TELEGRAM_CHAT_ID: "@neuro_tech2026"
           TELEGRAM_ADMIN_CHAT_ID: ${{ secrets.TELEGRAM_ADMIN_CHAT_ID }}
-          TELEGRAM_LEAD_BOT_USERNAME: ${{ vars.TELEGRAM_LEAD_BOT_USERNAME }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          INPUT_MODE: ${{ github.event.inputs.mode }}
+          SCHEDULE_CRON: ${{ github.event.schedule }}
         run: |
           cd "Программирование/Проект Автопостинг Telegram/scripts"
-          python main.py
+          MODE="${INPUT_MODE:-}"
+          if [ -z "$MODE" ]; then
+            if [ "$SCHEDULE_CRON" = "0 14 * * 2,5" ]; then
+              MODE="video"
+            elif [ "$SCHEDULE_CRON" = "0 14 * * 3,0" ]; then
+              MODE="goodies"
+            else
+              MODE="post"
+            fi
+          fi
+          echo "Режим Telegram-канала @neuro_tech2026: $MODE"
+          python main.py --mode "$MODE"
 
       - name: Commit updated history & topic memory
         shell: bash
@@ -51,6 +78,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           files=(
             "Программирование/Проект Автопостинг Telegram/scripts/posted_history.json"
+            "Программирование/Проект Автопостинг Telegram/scripts/goodies_history.json"
             "Программирование/Проект Автопостинг Telegram/scripts/analytics_history.json"
             "Программирование/neuro_core/data/topic_memory.json"
           )

@@ -432,7 +432,8 @@ def run_mode_video(
     caption = (
         f"🎬 {video_info['title']}\n\n"
         "Короткий практический разбор по шагам. "
-        f"Готовые шаблоны и промпт-паки доступны в Telegram: https://t.me/neuro_tech2026?start=prompts2026\n\n"
+        "Шпаргалки, документы промптов и видео публикуем в Telegram-канале @neuro_tech2026: https://t.me/neuro_tech2026\n"
+        "Подробные статьи — в Дзене: https://dzen.ru/neuro_hacks_ai\n\n"
         "#нейросети #автоматизация #промпты #vkклипы"
     )
     success = publisher.publish_to_vk(

@@ -43,7 +43,26 @@ def build_clean_flux_prompt(scene_or_topic: str, variation: int = 0) -> str:
     return raw
 
 
-def _generate_cf_flux(prompt: str, output_path: Path, session: Any, timeout: int = 45) -> Path:
+def _clip_words(text: str, max_len: int) -> str:
+    """Truncate text cleanly at a word boundary without ever cutting a word mid-way."""
+    clean = " ".join((text or "").split()).strip()
+    if len(clean) <= max_len:
+        return clean
+    clipped = clean[:max_len].rstrip(" ,.;:—-")
+    if " " in clipped:
+        candidate = clipped.rsplit(" ", 1)[0].rstrip(" ,.;:—-")
+        if len(candidate) >= max(10, max_len // 3):
+            return candidate
+    return clipped
+
+
+def _generate_cf_flux(
+    prompt: str,
+    output_path: Path,
+    session: Any,
+    timeout: int = 45,
+    target_size: tuple[int, int] = (1280, 720),
+) -> Path:
     cf_account = get_env("CF_ACCOUNT_ID", "CLOUDFLARE_ACCOUNT_ID")
     cf_token = get_env("CF_API_TOKEN", "CLOUDFLARE_API_TOKEN")
     if not cf_account or not cf_token:
@@ -51,7 +70,8 @@ def _generate_cf_flux(prompt: str, output_path: Path, session: Any, timeout: int
 
     url = f"https://api.cloudflare.com/client/v4/accounts/{cf_account}/ai/run/@cf/black-forest-labs/flux-1-schnell"
     headers = {"Authorization": f"Bearer {cf_token}", "Content-Type": "application/json"}
-    payload = {"prompt": prompt, "steps": 4, "width": 1280, "height": 720}
+    # Cloudflare flux-1-schnell rejects explicit width/height with HTTP 400; resize/crop cleanly via Pillow
+    payload = {"prompt": prompt, "steps": 4}
     resp = session.post(url, headers=headers, json=payload, timeout=timeout)
     resp.raise_for_status()
 
@@ -68,7 +88,15 @@ def _generate_cf_flux(prompt: str, output_path: Path, session: Any, timeout: int
     if len(img_bytes) < 5000:
         raise RuntimeError("Cloudflare FLUX returned empty/undersized bytes")
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_bytes(img_bytes)
+    try:
+        from io import BytesIO
+        from PIL import Image, ImageOps
+
+        with Image.open(BytesIO(img_bytes)) as im:
+            fitted = ImageOps.fit(im.convert("RGB"), target_size, method=Image.Resampling.LANCZOS)
+            fitted.save(output_path, format="PNG")
+    except Exception:
+        output_path.write_bytes(img_bytes)
     return output_path
 
 
@@ -160,14 +188,18 @@ class ArtDirector:
         subtitle_fallback: str = "Практика ИИ и автоматизации",
         use_remote_apis: bool = True,
         require_vision_llm: bool = False,
+        target_size: tuple[int, int] = (1280, 720),
     ) -> tuple[Path, str]:
-        """Generate 16:9 editorial cover via FLUX fallback chain with Vision Gate QA."""
+        """Generate editorial cover/illustration via FLUX fallback chain with Vision Gate QA."""
         out = Path(output_path)
         for attempt in range(self.max_retries + 1):
             clean_prompt = build_clean_flux_prompt(prompt, variation=attempt)
             if use_remote_apis:
                 generators = [
-                    ("cloudflare-flux", lambda p=clean_prompt: _generate_cf_flux(p, out, self.session)),
+                    (
+                        "cloudflare-flux",
+                        lambda p=clean_prompt: _generate_cf_flux(p, out, self.session, target_size=target_size),
+                    ),
                     ("huggingface-flux", lambda p=clean_prompt: _generate_hf_flux(p, out, self.session)),
                     ("gemini-imagen", lambda p=clean_prompt: _generate_gemini_image(p, out)),
                 ]
@@ -176,7 +208,7 @@ class ArtDirector:
                         fn()
                         verdict = verify_visual(
                             out,
-                            context=f"16:9 editorial cover for: {title_fallback}",
+                            context=f"Editorial illustration for: {title_fallback}",
                             vision_fn=self.vision_fn,
                             require_llm=require_vision_llm,
                         )
@@ -186,19 +218,21 @@ class ArtDirector:
                     except Exception as exc:
                         logger.info("Backend %s unavailable/failed on attempt %d: %s", backend_name, attempt + 1, exc)
 
-        # Deterministic clean HTML/CSS fallback (never fails, never watermarks)
+        # Deterministic clean HTML/CSS fallback (never fails, never watermarks, never cuts words mid-way)
+        safe_title = _clip_words(title_fallback or BRAND_NAME, 78) or BRAND_NAME
+        safe_sub = _clip_words(subtitle_fallback or "Практика ИИ и автоматизации", 96)
         fallback_spec = VisualSpec(
             kind=VisualKind.DZEN_COVER,
-            title=title_fallback,
-            subtitle=subtitle_fallback,
+            title=safe_title,
+            subtitle=safe_sub,
             theme=ThemeMode.DARK,
-            width=1280,
-            height=720,
+            width=target_size[0],
+            height=target_size[1],
         )
         render_visual_spec(fallback_spec, out)
         verdict = verify_visual(
             out,
-            context=f"Editorial HTML cover fallback: {title_fallback}",
+            context=f"Editorial HTML cover fallback: {safe_title}",
             vision_fn=self.vision_fn,
             require_llm=require_vision_llm,
         )
@@ -216,6 +250,12 @@ class ArtDirector:
         """Render a VisualSpec HTML card/diagram/slide and validate it with Vision Gate."""
         out = Path(output_path)
         last_issues: list[str] = []
+        spec = spec.model_copy(
+            update={
+                "title": _clip_words(spec.title or BRAND_NAME, 76) or BRAND_NAME,
+                "subtitle": _clip_words(spec.subtitle or "", 110),
+            }
+        )
         for attempt in range(self.max_retries + 1):
             render_visual_spec(spec, out)
             verdict = verify_visual(
@@ -228,11 +268,12 @@ class ArtDirector:
                 return out
             last_issues = verdict.issues
             logger.warning("Vision Gate rejected card %s (attempt %d): %s", out.name, attempt + 1, last_issues)
-            # Flip theme or shorten subtitle on retry
+            # Flip theme and trim cleanly at word boundaries on retry
             spec = spec.model_copy(
                 update={
                     "theme": ThemeMode.LIGHT if spec.theme == ThemeMode.DARK else ThemeMode.DARK,
-                    "subtitle": spec.subtitle[:90],
+                    "title": _clip_words(spec.title, 58) or BRAND_NAME,
+                    "subtitle": _clip_words(spec.subtitle, 84),
                 }
             )
         raise RuntimeError(f"Card {out} rejected by Vision Gate after retries: {last_issues}")
@@ -253,18 +294,37 @@ class ArtDirector:
         for idx, spec in enumerate(draft.visuals, start=1):
             filename = f"{draft.channel.value}_visual_{idx}.png"
             target = out_dir / filename
+            target_size = (spec.width or 1280, spec.height or 720)
             if spec.kind in (VisualKind.FLUX_PHOTO, VisualKind.DZEN_COVER) and use_remote_apis:
                 path, _backend = self.generate_16x9_cover(
                     spec.flux_scene or draft.image_prompt,
                     target,
-                    title_fallback=spec.title or draft.title,
-                    subtitle_fallback=spec.subtitle or "Практический разбор",
+                    title_fallback=_clip_words(spec.title or draft.title, 76),
+                    subtitle_fallback=_clip_words(spec.subtitle or "Практический разбор", 92),
                     use_remote_apis=use_remote_apis,
                     require_vision_llm=require_vision_llm,
+                    target_size=target_size,
                 )
                 generated.append(path)
             else:
-                path = self.render_card(spec, target, require_vision_llm=require_vision_llm)
-                generated.append(path)
+                try:
+                    path = self.render_card(spec, target, require_vision_llm=require_vision_llm)
+                    generated.append(path)
+                except RuntimeError as exc:
+                    if require_vision_llm:
+                        raise
+                    logger.warning(
+                        "Card %s failed Vision Gate (%s); rendering clean title-safe fallback so article keeps visuals.",
+                        target.name,
+                        exc,
+                    )
+                    safe_spec = spec.model_copy(
+                        update={
+                            "title": _clip_words(draft.title, 54) or BRAND_NAME,
+                            "subtitle": "Практический разбор и рабочие шаги",
+                        }
+                    )
+                    render_visual_spec(safe_spec, target)
+                    generated.append(target)
 
         return generated

@@ -135,7 +135,7 @@ def compute_weekly_insights(
         )
     else:
         recommendations.append(
-            f"В памяти тем зафиксировано {len(shared_titles)} кросс-канальных публикаций ({len(recent_titles)} в Telegram): используйте глубокие ссылки на {config.LEAD_BOT_URL} для роста подписчиков."
+            f"В памяти тем зафиксировано {len(shared_titles)} кросс-канальных публикаций ({len(recent_titles)} в Telegram): используйте кросс-ссылки между {config.TELEGRAM_URL} и {config.DZEN_URL} для роста подписчиков."
         )
 
     return {

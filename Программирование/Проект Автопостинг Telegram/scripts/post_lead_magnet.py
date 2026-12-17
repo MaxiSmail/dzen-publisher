@@ -12,16 +12,16 @@ from neuro_core.validator import check_no_closing_question, check_telegram_html_
 
 
 def build_lead_magnet_payload() -> tuple[str, dict]:
-    """Формирует текст лид-магнита (<= 1024 симв., без вопросов в конце) и inline-кнопку бота."""
+    """Формирует текст закреплённого навигационного поста канала (<= 1024 симв., без вопросов и без ссылок на ботов)."""
     text = (
-        "🎁 <b>Библиотека промптов «НейроСети 2026» — бесплатно для подписчиков</b>\n\n"
-        "Мы собрали 4 практических пака в одном боте и на GitHub:\n"
+        "🎁 <b>Шпаргалки, промпты и видео «НейроСети 2026» — прямо в этом канале</b>\n\n"
+        "В канале регулярно выходят файлы-шпаргалки и короткие видео-разборы по 4 направлениям:\n"
         "• <b>01. Агенты и автоматизация:</b> пайплайны n8n, API, строгий JSON и retry-логика.\n"
         "• <b>02. Код и архитектура:</b> аудит, рефакторинг и генерация автотестов.\n"
         "• <b>03. Бизнес и аналитика:</b> КП, разбор воронок и техзадания.\n"
         "• <b>04. Экспертная редакция:</b> фактчекинг и адаптация лонгридов.\n\n"
-        "Бот автоматически проверит подписку на @neuro_tech2026 и сразу выдаст Markdown-гайды с шаблонами.\n\n"
-        f'👉 <a href="{config.LEAD_BOT_URL}">Забрать промпт-паки в боте</a> | '
+        "Все документы и видео публикуются прямо в ленте @neuro_tech2026, а подробные лонгриды — в Дзене.\n\n"
+        f'📖 <a href="{config.DZEN_URL}">Полные статьи в Дзене</a> | '
         f'📩 Сотрудничество: {config.TELEGRAM_CONTACT}'
     )
     violations = check_telegram_html_budget(text, max_len=config.CAPTION_MAX_LEN)
@@ -30,8 +30,8 @@ def build_lead_magnet_payload() -> tuple[str, dict]:
         raise ValueError(f"Нарушение инвариантов лид-магнита: {violations}")
 
     markup = publisher.build_bot_reply_markup(
-        button_text="🎁 Забрать промпт-паки в боте",
-        url=config.LEAD_BOT_URL,
+        button_text="📖 Подробные статьи в Дзене",
+        url=config.DZEN_URL,
     )
     return text, markup
 

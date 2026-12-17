@@ -111,7 +111,7 @@ def generate_article_visuals(
             ),
             VisualSpec(
                 kind=VisualKind.DZEN_DIAGRAM,
-                title=f"Схема внедрения: {title[:44]}",
+                title="Схема внедрения по шагам",
                 subtitle="Пошаговый пайплайн",
                 badge="НейроСети 2026 • dzen.ru/neuro_hacks_ai",
                 steps=[
@@ -123,14 +123,40 @@ def generate_article_visuals(
                 width=1280,
                 height=720,
             ),
+            VisualSpec(
+                kind=VisualKind.FLUX_PHOTO,
+                title="Практический сценарий",
+                subtitle="Разбор инструмента в работе",
+                badge="НейроСети 2026 • dzen.ru/neuro_hacks_ai",
+                flux_scene=build_clean_flux_prompt(
+                    f"{article_data.get('image_prompt') or title}, close-up architectural desk workflow details, soft natural daylight"
+                ),
+                theme=ThemeMode.DARK,
+                width=1280,
+                height=720,
+            ),
+            VisualSpec(
+                kind=VisualKind.DZEN_DIAGRAM,
+                title="Чек-лист проверки результата",
+                subtitle="Контроль качества на практике",
+                badge="НейроСети 2026 • dzen.ru/neuro_hacks_ai",
+                steps=[
+                    "Вход: фиксируем контекст и формат вывода",
+                    "Обработка: применяем рабочий промпт-шаблон",
+                    "Контроль: проверяем факты и точность",
+                ],
+                theme=ThemeMode.DARK,
+                width=1280,
+                height=720,
+            ),
         ]
 
-    # Гарантируем от 2 до 3 визуалов на статью
+    # Гарантируем от 2 до 4 визуалов на статью (обложка + до 3 встроенных по тексту)
     if len(visual_specs) < 2:
         visual_specs.append(
             VisualSpec(
                 kind=VisualKind.DZEN_DIAGRAM,
-                title=f"Ключевой алгоритм: {title[:42]}",
+                title="Ключевой алгоритм работы",
                 subtitle="Пошаговая схема для практики",
                 badge="НейроСети 2026 • dzen.ru/neuro_hacks_ai",
                 steps=[
@@ -143,7 +169,7 @@ def generate_article_visuals(
                 height=720,
             )
         )
-    visual_specs = visual_specs[:3]
+    visual_specs = visual_specs[:4]
 
     draft = EditorialDraft(
         channel=ChannelType.DZEN,

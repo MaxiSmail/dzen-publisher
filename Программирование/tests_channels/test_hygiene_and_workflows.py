@@ -45,13 +45,13 @@ def test_zero_pollinations_and_avoid_in_channel_scripts():
 def test_github_workflows_valid_and_compliant():
     wf_dir = REPO_ROOT / ".github" / "workflows"
     expected_crons = {
-        "dzen_publisher.yml": "0 10 * * 1,3,5,0",
-        "telegram_autopilot.yml": "0 6 * * *",
-        "vk_publisher.yml": "0 7 * * *",
-        "telegram_weekly_analytics.yml": "0 6 * * 1",
+        "dzen_publisher.yml": ["0 10 * * 1,3,5,0"],
+        "telegram_autopilot.yml": ["0 6 * * *", "0 14 * * 2,5", "0 14 * * 3,0"],
+        "vk_publisher.yml": ["0 7 * * *"],
+        "telegram_weekly_analytics.yml": ["0 6 * * 1"],
     }
 
-    for filename, expected_cron in expected_crons.items():
+    for filename, expected_list in expected_crons.items():
         wf_path = wf_dir / filename
         assert wf_path.is_file(), f"Missing workflow {wf_path}"
         raw = wf_path.read_text(encoding="utf-8")
@@ -61,7 +61,7 @@ def test_github_workflows_valid_and_compliant():
         assert on_section is not None
         schedules = on_section.get("schedule", [])
         crons = [s.get("cron") for s in schedules]
-        assert crons == [expected_cron], f"{filename} cron mismatch: {crons}"
+        assert crons == expected_list, f"{filename} cron mismatch: {crons}"
 
         job = next(iter(data["jobs"].values()))
         assert job.get("permissions", {}).get("contents") == "write"
@@ -76,7 +76,8 @@ def test_github_workflows_valid_and_compliant():
 
     tg_raw = (wf_dir / "telegram_autopilot.yml").read_text(encoding="utf-8")
     assert "playwright install --with-deps chromium" in tg_raw
-    assert "TELEGRAM_LEAD_BOT_USERNAME" in tg_raw
+    assert 'TELEGRAM_CHANNEL_ID: "@neuro_tech2026"' in tg_raw
+    assert "goodies_history.json" in tg_raw
     assert "topic_memory.json" in tg_raw
 
     dzen_raw = (wf_dir / "dzen_publisher.yml").read_text(encoding="utf-8")
@@ -119,6 +120,6 @@ def test_empty_lead_bot_username_falls_back_cleanly(monkeypatch):
             cfg = importlib.reload(ctx.import_mod("config"))
             assert cfg.BOT_USERNAME == "OtchetDzenBot"
             if hasattr(cfg, "LEAD_BOT_URL"):
-                assert cfg.LEAD_BOT_URL == "https://t.me/OtchetDzenBot?start=prompts2026"
+                assert cfg.LEAD_BOT_URL == "https://t.me/neuro_tech2026"
             if hasattr(cfg, "TELEGRAM_LEAD_BOT_URL"):
                 assert cfg.TELEGRAM_LEAD_BOT_URL == "https://t.me/OtchetDzenBot?start=prompts2026"

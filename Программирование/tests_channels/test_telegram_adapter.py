@@ -151,7 +151,9 @@ def test_post_lead_magnet_tuple_fix_and_weekly_report(tmp_path, monkeypatch):
         assert len(text) <= 1024
         assert not check_telegram_html_budget(text, max_len=1024)
         assert not check_no_closing_question(text)
-        assert "prompts2026" in markup["inline_keyboard"][0][0]["url"]
+        assert "dzen.ru/neuro_hacks_ai" in markup["inline_keyboard"][0][0]["url"]
+        assert "OtchetDzenBot" not in text
+        assert "prompts2026" not in text
 
         ok = lead_magnet.publish_lead_magnet_post()
         assert ok is True

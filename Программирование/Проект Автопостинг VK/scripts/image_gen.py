@@ -51,30 +51,58 @@ def generate_carousel_images(
     post_data: dict[str, Any],
     *,
     output_dir: Optional[Path] = None,
+    use_remote_apis: bool = True,
     require_vision_llm: bool = False,
     vision_fn: Optional[VisionCallable] = None,
 ) -> list[Path]:
     """
-    Рендерит серию слайдов карусели VK (2–4 слайда 1080x1080) в стиле Linear/Vercel/Habr Pro
-    через neuro_core.ArtDirector + Vision Gate.
+    Рендерит серию визуалов VK (до 4 шт. 1080x1080): тематическая FLUX-иллюстрация + слайды карусели
+    в стиле Linear/Vercel/Habr Pro через neuro_core.ArtDirector + Vision Gate.
     """
     target_dir = Path(output_dir) if output_dir else config.IMAGE_DIR
     target_dir.mkdir(parents=True, exist_ok=True)
 
     title = str(post_data.get("title") or "НейроСети 2026").strip()
+    image_prompt = str(post_data.get("image_prompt") or "").strip()
     raw_visuals = post_data.get("visuals") or []
-    specs: list[VisualSpec] = []
+    flux_specs: list[VisualSpec] = []
+    carousel_specs: list[VisualSpec] = []
 
     for item in raw_visuals:
         try:
             spec = item if isinstance(item, VisualSpec) else VisualSpec.model_validate(item)
-            if spec.kind == VisualKind.VK_CAROUSEL:
-                specs.append(spec.model_copy(update={"width": 1080, "height": 1080}))
+            if spec.kind in (VisualKind.FLUX_PHOTO, VisualKind.DZEN_COVER) and not flux_specs:
+                flux_specs.append(
+                    spec.model_copy(
+                        update={
+                            "kind": VisualKind.FLUX_PHOTO,
+                            "flux_scene": spec.flux_scene or image_prompt,
+                            "width": 1080,
+                            "height": 1080,
+                        }
+                    )
+                )
+            elif spec.kind == VisualKind.VK_CAROUSEL:
+                carousel_specs.append(spec.model_copy(update={"width": 1080, "height": 1080}))
         except Exception:
             continue
 
-    if len(specs) < 2:
-        specs = [
+    if not flux_specs and use_remote_apis and image_prompt:
+        flux_specs.append(
+            VisualSpec(
+                kind=VisualKind.FLUX_PHOTO,
+                title=title,
+                subtitle="Тематическая иллюстрация",
+                badge="НейроСети 2026 • vk.com/neuro_tech2026",
+                flux_scene=image_prompt,
+                theme=ThemeMode.DARK,
+                width=1080,
+                height=1080,
+            )
+        )
+
+    if len(carousel_specs) < 2:
+        carousel_specs = [
             VisualSpec(
                 kind=VisualKind.VK_CAROUSEL,
                 title=title,
@@ -109,14 +137,14 @@ def generate_carousel_images(
             ),
             VisualSpec(
                 kind=VisualKind.VK_CAROUSEL,
-                title="Готовые промпт-паки",
-                subtitle="Библиотека шаблонов и гайдов",
+                title="Шпаргалки, файлы и видео",
+                subtitle="Дополнительные материалы канала",
                 badge="НейроСети 2026 • vk.com/neuro_tech2026",
                 bullets=[
-                    "4 тематических набора для автоматизации и кода",
-                    "Бесплатный доступ в боте @neuro_tech2026",
+                    "Документы с готовыми промптами и короткие видео — в Telegram @neuro_tech2026",
+                    "Подробные статьи и схемы — в Дзене dzen.ru/neuro_hacks_ai",
                 ],
-                footer_cta="Все промпты — t.me/neuro_tech2026",
+                footer_cta="Плюшки и видео — t.me/neuro_tech2026",
                 slide_index=3,
                 slide_total=3,
                 theme=ThemeMode.DARK,
@@ -125,24 +153,27 @@ def generate_carousel_images(
             ),
         ]
 
-    specs = specs[:4]
-    total = len(specs)
-    specs = [
-        s.model_copy(update={"slide_index": idx, "slide_total": total})
-        for idx, s in enumerate(specs, start=1)
+    max_cards = 4 - len(flux_specs)
+    carousel_specs = carousel_specs[:max_cards]
+    total_cards = len(carousel_specs)
+    carousel_specs = [
+        s.model_copy(update={"slide_index": idx, "slide_total": total_cards})
+        for idx, s in enumerate(carousel_specs, start=1)
     ]
+    specs = [*flux_specs, *carousel_specs][:4]
 
     draft = EditorialDraft(
         channel=ChannelType.VK,
         title=title,
         body=str(post_data.get("formatted_text") or ""),
+        image_prompt=image_prompt,
         visuals=specs,
     )
     director = ArtDirector(vision_fn=vision_fn)
     paths = director.generate_visuals_for_draft(
         draft,
         target_dir,
-        use_remote_apis=False,
+        use_remote_apis=use_remote_apis,
         require_vision_llm=require_vision_llm,
     )
     print(f"✅ Сгенерирована карусель VK: {len(paths)} слайд(ов)")

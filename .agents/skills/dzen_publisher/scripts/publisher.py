@@ -32,20 +32,28 @@ def type_humanlike(page, text: str):
 
 
 def _upload_dzen_image(page, image_file: Path, label: str = "изображение") -> bool:
-    """Загружает изображение в редактор Дзена через нативный боковой загрузчик."""
+    """Загружает изображение в редактор Дзена через нативный боковой загрузчик на пустой строке."""
     if not image_file or not Path(image_file).exists():
         return False
     print(f"Загрузка {label} в Дзен: {image_file}...")
     try:
         side_btn = page.locator('[class*="side-button__sideButton"]').first
+        if not side_btn.is_visible(timeout=2500):
+            # Боковая кнопка '+' в Дзене появляется именно на новой пустой строке
+            page.keyboard.press("Enter")
+            time.sleep(0.8)
         if side_btn.is_visible(timeout=5000):
+            side_btn.scroll_into_view_if_needed()
             side_btn.click()
             time.sleep(1.0)
-            file_btn = page.locator('[class*="image-popup__fileButton"]').first
-            with page.expect_file_chooser(timeout=8000) as fc_info:
-                file_btn.click()
-            fc = fc_info.value
-            fc.set_files(str(Path(image_file).resolve()))
+            file_btn = page.locator('[class*="image-popup__fileButton"], input[type="file"]').first
+            if file_btn.evaluate("el => el.tagName === 'INPUT'") is True:
+                file_btn.set_input_files(str(Path(image_file).resolve()))
+            else:
+                with page.expect_file_chooser(timeout=8000) as fc_info:
+                    file_btn.click()
+                fc = fc_info.value
+                fc.set_files(str(Path(image_file).resolve()))
             print(f"{label.capitalize()} передано в загрузчик Дзена. Ожидание завершения отгрузки...")
             time.sleep(5.0)
             page.keyboard.press("Enter")
@@ -114,12 +122,21 @@ def _type_article_blocks(
 
     print(f"Всего структурных блоков для публикации: {len(blocks)} (встроенных картинок: {len(inline_list)})")
 
+    # Гарантируем, что каждая встроенная картинка привязана к точке вставки (текст -> картинка -> текст)
+    present_visual_indices = {int(b["index"]) - 1 for b in blocks if b["type"] == "visual"}
+    missing_indices = [i for i in range(len(inline_list)) if i not in present_visual_indices]
+    if missing_indices and len(blocks) > 2:
+        total_b = len(blocks)
+        for pos_i, vis_idx in enumerate(missing_indices, start=1):
+            slot = max(1, min(total_b - 1, round(total_b * pos_i / (len(missing_indices) + 1))))
+            blocks.insert(slot, {"type": "visual", "index": vis_idx + 1})
+
     for blk in blocks:
         btype = blk["type"]
         if btype == "visual":
             vis_idx = int(blk["index"]) - 1
             if 0 <= vis_idx < len(inline_list) and vis_idx not in uploaded_indices:
-                _upload_dzen_image(page, inline_list[vis_idx], label=f"схема #{vis_idx + 1}")
+                _upload_dzen_image(page, inline_list[vis_idx], label=f"визуал #{vis_idx + 1}")
                 uploaded_indices.add(vis_idx)
             continue
 

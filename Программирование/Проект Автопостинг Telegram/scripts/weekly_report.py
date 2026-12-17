@@ -43,7 +43,7 @@ def build_weekly_report_text(
         f"• Записей в памяти тем (Dzen+TG+VK): <b>{insights['memory_records_total']}</b>\n\n"
         f"🎯 <b>Динамические рекомендации по данным недели:</b>\n"
         f"{recs_block}\n\n"
-        f"🤖 <i>Лид-магнит бот: {config.LEAD_BOT_URL} | Контакт: {config.TELEGRAM_CONTACT}</i>"
+        f"📌 <i>Канал: {config.TELEGRAM_URL} | Дзен: {config.DZEN_URL} | Контакт: {config.TELEGRAM_CONTACT}</i>"
     )
 
 

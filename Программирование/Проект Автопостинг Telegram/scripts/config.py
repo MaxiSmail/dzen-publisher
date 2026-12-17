@@ -15,6 +15,8 @@ from neuro_core.config_shared import (  # noqa: E402
     BRAND_NAME,
     CURATED_AI_RSS_FEEDS,
     DEFAULT_TOPIC_MEMORY_PATH,
+    DZEN_URL,
+    REPO_ROOT,
     TELEGRAM_ADMIN_CHAT_ID_DEFAULT,
     TELEGRAM_CAPTION_MAX_LEN,
     TELEGRAM_CHANNEL,
@@ -26,29 +28,47 @@ from neuro_core.config_shared import (  # noqa: E402
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
-TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID") or TELEGRAM_CHANNEL
-TELEGRAM_ADMIN_CHAT_ID = os.getenv("TELEGRAM_ADMIN_CHAT_ID") or TELEGRAM_ADMIN_CHAT_ID_DEFAULT
+TELEGRAM_ADMIN_CHAT_ID = (os.getenv("TELEGRAM_ADMIN_CHAT_ID") or TELEGRAM_ADMIN_CHAT_ID_DEFAULT).strip()
+
+_env_channel_id = (os.getenv("TELEGRAM_CHANNEL_ID") or "").strip()
+_env_chat_id = (os.getenv("TELEGRAM_CHAT_ID") or "").strip()
+# Защита: посты Telegram-канала никогда не должны уходить в личку админа (положительный numeric user ID)
+if _env_channel_id:
+    TELEGRAM_CHAT_ID = _env_channel_id
+elif (
+    _env_chat_id
+    and _env_chat_id != TELEGRAM_ADMIN_CHAT_ID
+    and (_env_chat_id.startswith("@") or _env_chat_id.startswith("-100"))
+):
+    TELEGRAM_CHAT_ID = _env_chat_id
+else:
+    TELEGRAM_CHAT_ID = TELEGRAM_CHANNEL
+
 BOT_USERNAME = (
     os.getenv("TELEGRAM_LEAD_BOT_USERNAME") or TELEGRAM_LEAD_BOT_USERNAME or "OtchetDzenBot"
 ).strip().lstrip("@") or "OtchetDzenBot"
-LEAD_BOT_URL = f"https://t.me/{BOT_USERNAME}?start=prompts2026"
+LEAD_BOT_URL = TELEGRAM_URL
 HF_TOKEN = os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACE_TOKEN")
 CF_ACCOUNT_ID = os.getenv("CF_ACCOUNT_ID") or os.getenv("CLOUDFLARE_ACCOUNT_ID")
 CF_API_TOKEN = os.getenv("CF_API_TOKEN") or os.getenv("CLOUDFLARE_API_TOKEN")
 
-# Лаконичный блок навигации и лид-магнита в бюджете <= 1024 символов
+# Лаконичный блок навигации на каналы (без ссылок на ботов) в бюджете <= 1024 символов
 MONETIZATION_CTA = (
     f'⚡ <a href="{TELEGRAM_URL}">{BRAND_NAME}</a> | '
-    f'🎁 <a href="{LEAD_BOT_URL}">Промпты 2026</a>'
+    f'📖 <a href="{DZEN_URL}">Статьи в Дзене</a>'
 )
 
 IMAGE_DIR = BASE_DIR / "temp_images"
+VIDEO_DIR = BASE_DIR / "temp_videos"
 ARCHIVE_DIR = BASE_DIR / "archive"
 HISTORY_FILE = BASE_DIR / "posted_history.json"
+GOODIES_HISTORY_FILE = BASE_DIR / "goodies_history.json"
+GOODIES_DIR = REPO_ROOT / "Программирование" / "neuro_prompts_catalog" / "packs"
 TOPIC_MEMORY_FILE = DEFAULT_TOPIC_MEMORY_PATH
 CAPTION_MAX_LEN = TELEGRAM_CAPTION_MAX_LEN
 
 IMAGE_DIR.mkdir(exist_ok=True)
+VIDEO_DIR.mkdir(exist_ok=True)
 ARCHIVE_DIR.mkdir(exist_ok=True)
 
 # Список RSS-лент для совместимости (дополняется GitHub/HN/Product Hunt через neuro_core.scout)

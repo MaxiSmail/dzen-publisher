@@ -123,8 +123,8 @@ def test_art_director_flux_prompt_and_vision_retry(tmp_path: Path, monkeypatch) 
     assert backend == "design-system-fallback"
     assert len(captured_payloads) == 2
     assert captured_payloads[0]["json"]["steps"] == 4
-    assert captured_payloads[0]["json"]["width"] == 1280
-    assert captured_payloads[0]["json"]["height"] == 720
+    assert "width" not in captured_payloads[0]["json"]
+    assert "height" not in captured_payloads[0]["json"]
     assert "pollinations" not in captured_payloads[0]["url"]
 
 

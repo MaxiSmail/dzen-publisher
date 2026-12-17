@@ -16,10 +16,12 @@ from neuro_core.config_shared import (  # noqa: E402
     CURATED_AI_RSS_FEEDS,
     DEFAULT_TOPIC_MEMORY_PATH,
     DZEN_RSS_URL,
+    DZEN_URL,
     REPO_ROOT,
     TELEGRAM_ADMIN_CHAT_ID_DEFAULT,
     TELEGRAM_CHANNEL,
     TELEGRAM_LEAD_BOT_USERNAME,
+    TELEGRAM_URL,
     VK_GROUP_ID_DEFAULT,
     VK_HANDLE,
 )
@@ -67,8 +69,9 @@ SYSTEM_INSTRUCTION_VK = f"""Ты — ведущий редактор-практ�
    - Промпты оформляй аккуратным текстовым блоком после строки `Промпт:` с отступами, без `>>>`.
 3. ПРАКТИЧЕСКАЯ ПОЛЬЗА И ОБЪЁМ: От 1000 до 1900 символов: реальный кейс, шаги настройки, проверенный промпт.
 4. СТРОГО БЕЗ ВОПРОСОВ В КОНЦЕ: КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО задавать вопросы читателям в конце поста или призывать оставлять комментарии. Завершай пост чётким практическим выводом.
-5. ЛИД-МАГНИТ В TELEGRAM: В конце добавь органичный блок:
-   🎁 Готовые промпт-паки и шаблоны по этой теме доступны в Telegram {TELEGRAM_CHANNEL}: {TELEGRAM_LEAD_BOT_URL}
+5. ССЫЛКИ НА КАНАЛЫ (БЕЗ БОТОВ): Категорически запрещено упоминать Telegram-ботов (включая OtchetDzenBot). В конце добавь органичный блок:
+   Шпаргалки, документы с готовыми промптами и короткие видео публикуем в нашем Telegram-канале {TELEGRAM_CHANNEL}: {TELEGRAM_URL}
+   Подробные статьи и разборы — в Дзене: {DZEN_URL}
 6. ИНТЕРАКТИВНЫЙ ОПРОС (VK POLL API): Отдельно сформируй `poll_question` (до 80 симв.) и `poll_options` (3–4 варианта до 35 симв.).
-7. КАРУСЕЛЬ И ФОТО: Подготовь 2–4 карточки `vk_carousel` (1080x1080) и чистое позитивное описание для `image_prompt` на английском (studio desk, natural window daylight, documentary editorial photography; без роботов, неона, киберпанка и 3D-рендера).
+7. КАРУСЕЛЬ И ФОТО: Подготовь 4 визуала: 1-й — живая тематическая иллюстрация `flux_photo` (1080x1080) по теме поста с позитивным описанием на английском в `flux_scene` (studio desk, natural window daylight, documentary editorial photography; без роботов, неона, киберпанка и 3D-рендера), и 3 информационные карточки `vk_carousel` (1080x1080) с тезисами и шагами.
 """

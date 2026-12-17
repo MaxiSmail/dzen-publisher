@@ -37,11 +37,11 @@ def prepare_telegram_caption(text: str, max_chars: int = 1024) -> str:
 
 
 def build_bot_reply_markup(
-    button_text: str = "🎁 Забрать промпт-паки",
+    button_text: str = "📖 Подробные статьи в Дзене",
     url: Optional[str] = None,
 ) -> dict[str, Any]:
-    """Формирует inline-кнопку для выдачи лид-магнита через 24/7 Cloudflare Worker бота."""
-    target_url = url or config.LEAD_BOT_URL
+    """Формирует inline-кнопку перехода на канал Дзен (без ссылок на ботов)."""
+    target_url = url or config.DZEN_URL
     return {
         "inline_keyboard": [
             [{"text": button_text, "url": target_url}],
@@ -166,6 +166,105 @@ def publish_to_telegram(
                 time.sleep(5)
 
     send_admin_notification(formatted_text, success=False)
+    return False
+
+
+def publish_document_to_telegram(
+    doc_path: Path,
+    caption: str,
+    *,
+    reply_markup: Optional[dict[str, Any]] = None,
+) -> bool:
+    """Публикует полезный файл-шпаргалку / документ (Markdown, PDF, TXT) прямо в Telegram-канал."""
+    target = Path(doc_path)
+    if not config.TELEGRAM_BOT_TOKEN or not config.TELEGRAM_CHAT_ID or not target.is_file():
+        print(f"Ошибка sendDocument: не заданы токен/канал или файл не найден ({target}).")
+        return False
+
+    print(f"Публикация документа в Telegram-канал ({config.TELEGRAM_CHAT_ID}): {target.name}...")
+    proxies = {"http": TELEGRAM_PROXY_URL, "https": TELEGRAM_PROXY_URL} if TELEGRAM_PROXY_URL else None
+    url_doc = f"https://api.telegram.org/bot{config.TELEGRAM_BOT_TOKEN}/sendDocument"
+    safe_caption = prepare_telegram_caption(caption, max_chars=config.CAPTION_MAX_LEN)
+
+    for attempt in range(1, 4):
+        try:
+            payload: dict[str, Any] = {
+                "chat_id": config.TELEGRAM_CHAT_ID,
+                "caption": safe_caption,
+                "parse_mode": "HTML",
+            }
+            if reply_markup:
+                payload["reply_markup"] = json.dumps(reply_markup, ensure_ascii=False)
+            with open(target, "rb") as f:
+                res = requests.post(
+                    url_doc,
+                    data=payload,
+                    files={"document": (target.name, f)},
+                    timeout=45,
+                    proxies=proxies,
+                )
+            if res.status_code == 200:
+                print(f"✅ Документ {target.name} успешно опубликован в Telegram-канал ({config.TELEGRAM_CHAT_ID})!")
+                send_admin_notification(f"📎 Документ: {target.name}\n\n{safe_caption}", success=True)
+                return True
+            print(f"⚠️ Ошибка sendDocument ({res.status_code}): {res.text[:250]}")
+        except Exception as exc:
+            print(f"Попытка sendDocument {attempt}/3 завершилась ошибкой: {exc}")
+        if attempt < 3:
+            time.sleep(4)
+    send_admin_notification(f"📎 Документ: {target.name}", success=False)
+    return False
+
+
+def publish_video_to_telegram(
+    video_path: Path,
+    caption: str,
+    *,
+    reply_markup: Optional[dict[str, Any]] = None,
+    width: int = 1080,
+    height: int = 1920,
+) -> bool:
+    """Публикует вертикальный 9:16 видеоролик (MP4) прямо в Telegram-канал через sendVideo."""
+    target = Path(video_path)
+    if not config.TELEGRAM_BOT_TOKEN or not config.TELEGRAM_CHAT_ID or not target.is_file():
+        print(f"Ошибка sendVideo: не заданы токен/канал или видео не найдено ({target}).")
+        return False
+
+    print(f"Публикация видео в Telegram-канал ({config.TELEGRAM_CHAT_ID}): {target.name}...")
+    proxies = {"http": TELEGRAM_PROXY_URL, "https": TELEGRAM_PROXY_URL} if TELEGRAM_PROXY_URL else None
+    url_vid = f"https://api.telegram.org/bot{config.TELEGRAM_BOT_TOKEN}/sendVideo"
+    safe_caption = prepare_telegram_caption(caption, max_chars=config.CAPTION_MAX_LEN)
+
+    for attempt in range(1, 4):
+        try:
+            payload: dict[str, Any] = {
+                "chat_id": config.TELEGRAM_CHAT_ID,
+                "caption": safe_caption,
+                "parse_mode": "HTML",
+                "supports_streaming": "true",
+                "width": width,
+                "height": height,
+            }
+            if reply_markup:
+                payload["reply_markup"] = json.dumps(reply_markup, ensure_ascii=False)
+            with open(target, "rb") as f:
+                res = requests.post(
+                    url_vid,
+                    data=payload,
+                    files={"video": (target.name, f, "video/mp4")},
+                    timeout=120,
+                    proxies=proxies,
+                )
+            if res.status_code == 200:
+                print(f"✅ Видеоролик {target.name} успешно опубликован в Telegram-канал ({config.TELEGRAM_CHAT_ID})!")
+                send_admin_notification(f"🎬 Видео: {target.name}\n\n{safe_caption}", success=True)
+                return True
+            print(f"⚠️ Ошибка sendVideo ({res.status_code}): {res.text[:250]}")
+        except Exception as exc:
+            print(f"Попытка sendVideo {attempt}/3 завершилась ошибкой: {exc}")
+        if attempt < 3:
+            time.sleep(5)
+    send_admin_notification(f"🎬 Видео: {target.name}", success=False)
     return False
 
 
