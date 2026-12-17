@@ -50,17 +50,23 @@ def _strip_json_fences(raw: str) -> str:
 
 def _parse_json_payload(raw: str) -> dict[str, Any]:
     cleaned = _strip_json_fences(raw)
-    try:
-        data = json.loads(cleaned)
-        if isinstance(data, dict):
-            return data
-    except json.JSONDecodeError:
-        pass
+    for strict_mode in (True, False):
+        try:
+            data = json.loads(cleaned, strict=strict_mode)
+            if isinstance(data, dict):
+                return data
+        except json.JSONDecodeError:
+            pass
     match = re.search(r"\{.*\}", cleaned, flags=re.DOTALL)
     if match:
-        data = json.loads(match.group(0))
-        if isinstance(data, dict):
-            return data
+        candidate = match.group(0)
+        for strict_mode in (True, False):
+            try:
+                data = json.loads(candidate, strict=strict_mode)
+                if isinstance(data, dict):
+                    return data
+            except json.JSONDecodeError:
+                pass
     raise ValueError(f"Unable to parse JSON from LLM output: {cleaned[:200]}")
 
 
@@ -121,6 +127,7 @@ def _cloudflare_llm_call(system_prompt: str, user_prompt: str) -> tuple[str, str
                 ],
                 "max_tokens": 4096,
                 "temperature": 0.45,
+                "response_format": {"type": "json_object"},
             }
             resp = requests.post(url, headers=headers, json=payload, timeout=90)
             resp.raise_for_status()
