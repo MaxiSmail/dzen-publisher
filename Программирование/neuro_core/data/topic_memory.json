@@ -293,28 +293,10 @@
     "published_at": "2026-12-15T03:08:09+00:00"
   },
   {
-    "id": "d1f14b558bdf",
-    "url": "",
-    "title": "Бесплатный ИИ-арсенал 2026: как заменить штат сотрудников одной нейросетью",
-    "topic_key": "бесплатный-заменить-ии-арсенал-нейросетью-одной",
-    "keywords": [],
-    "channel": "vk",
-    "published_at": "2026-12-15T03:08:09+00:00"
-  },
-  {
-    "id": "d1f14b558bdf",
-    "url": "",
-    "title": "Бесплатный ИИ-арсенал 2026: как заменить штат сотрудников одной нейросетью",
-    "topic_key": "бесплатный-заменить-ии-арсенал-нейросетью-одной",
-    "keywords": [],
-    "channel": "vk",
-    "published_at": "2026-12-15T03:08:09+00:00"
-  },
-  {
-    "id": "a4d05c667661",
+    "id": "e166e44a7efa",
     "url": "https://habr.com/ru/articles/1121634/?utm_campaign=1121634&utm_source=habrahabr&utm_medium=rss",
-    "title": "FinContext MCP: self-hosted MCP-сервер с остатками, платежами и кассовым разрывом",
-    "topic_key": "fincontext-mcp-mcp-сервер-self-hosted-кассовым-агенту",
+    "title": "FinContext MCP: финансовый контур для ИИ-агентов",
+    "topic_key": "fincontext-mcp-ии-агентов-контур-финансовый-mcp-сервер",
     "keywords": [
       "mcp",
       "mcp-сервер",
@@ -323,27 +305,11 @@
       "fincontext",
       "self-hosted",
       "остатками",
-      "платежами"
+      "платежами",
+      "автоматизация",
+      "финансы"
     ],
     "channel": "telegram",
-    "published_at": "2026-12-17T18:46:29+00:00"
-  },
-  {
-    "id": "54dd96fadef8",
-    "url": "https://openai.com/business/customer-stories/perfectted",
-    "title": "PerfectTed is making AI everyone’s advantage",
-    "topic_key": "advantage-everyone-making-perfectted-api-chatgpt",
-    "keywords": [
-      "chatgpt",
-      "api",
-      "workflows",
-      "perfectted",
-      "making",
-      "everyone",
-      "advantage",
-      "discover"
-    ],
-    "channel": "dzen",
-    "published_at": "2026-12-17T18:55:55+00:00"
+    "published_at": "2026-12-17T19:00:26+00:00"
   }
 ]

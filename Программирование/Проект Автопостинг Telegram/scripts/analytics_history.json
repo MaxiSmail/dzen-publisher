@@ -94,30 +94,16 @@
     "forwards": 0
   },
   {
-    "timestamp": 1797533189,
-    "title": "FinContext MCP: практический разбор self-hosted MCP-сервера",
+    "timestamp": 1797534026,
+    "title": "FinContext MCP: финансовый контур для ИИ-агентов",
     "tags": [
       "mcp",
-      "mcp-сервер",
-      "агенту",
-      "инструменты",
-      "fincontext",
-      "self-hosted"
+      "автоматизация",
+      "финансы",
+      "yandexcloud",
+      "агенты"
     ],
     "link": "https://habr.com/ru/articles/1121634/?utm_campaign=1121634&utm_source=habrahabr&utm_medium=rss",
-    "views": 0,
-    "forwards": 0
-  },
-  {
-    "timestamp": 1797533291,
-    "title": "PerfectTed is making AI everyone’s advantage",
-    "tags": [
-      "chatgpt",
-      "api",
-      "workflows",
-      "perfectted"
-    ],
-    "link": "https://openai.com/business/customer-stories/perfectted",
     "views": 0,
     "forwards": 0
   }
