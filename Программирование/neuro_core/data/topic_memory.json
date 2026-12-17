@@ -325,7 +325,25 @@
       "остатками",
       "платежами"
     ],
-    "channel": "vk",
-    "published_at": "2026-12-17T18:51:51+00:00"
+    "channel": "telegram",
+    "published_at": "2026-12-17T18:46:29+00:00"
+  },
+  {
+    "id": "54dd96fadef8",
+    "url": "https://openai.com/business/customer-stories/perfectted",
+    "title": "PerfectTed is making AI everyone’s advantage",
+    "topic_key": "advantage-everyone-making-perfectted-api-chatgpt",
+    "keywords": [
+      "chatgpt",
+      "api",
+      "workflows",
+      "perfectted",
+      "making",
+      "everyone",
+      "advantage",
+      "discover"
+    ],
+    "channel": "dzen",
+    "published_at": "2026-12-17T18:55:55+00:00"
   }
 ]
