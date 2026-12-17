@@ -72,7 +72,7 @@ def _default_gemini_call(model: str, system_prompt: str, user_prompt: str) -> st
     from google import genai
     from google.genai import types
 
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=75_000))
     response = client.models.generate_content(
         model=model,
         contents=user_prompt,
@@ -87,7 +87,10 @@ def _default_gemini_call(model: str, system_prompt: str, user_prompt: str) -> st
 
 def _is_retryable_model_error(exc: Exception) -> bool:
     msg = str(exc).lower()
-    return any(code in msg for code in ("404", "429", "503", "resource_exhausted", "not found", "unavailable", "quota"))
+    return any(
+        code in msg
+        for code in ("404", "429", "503", "resource_exhausted", "not found", "unavailable", "quota", "timeout", "timed out", "disconnected", "deadline")
+    )
 
 
 def call_with_model_cascade(

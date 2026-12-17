@@ -348,7 +348,7 @@ class Scout:
             from google import genai
             from google.genai import types
 
-            client = genai.Client(api_key=api_key)
+            client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=25_000))
             prompt = (
                 f"Найди 3 реальных свежих практических ИИ-инструмента или релиза 2026 года по теме: {topic_hint}. "
                 "Верни строго JSON-массив объектов: [{\"title\":..., \"url\":..., \"summary\":..., \"facts\":[...]}]."

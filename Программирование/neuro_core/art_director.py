@@ -123,7 +123,7 @@ def _generate_gemini_image(prompt: str, output_path: Path) -> Path:
     from google import genai
     from google.genai import types
 
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=45_000))
     last_exc: Exception | None = None
 
     for model in get_gemini_image_model_cascade():

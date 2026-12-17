@@ -54,7 +54,7 @@ def _default_gemini_vision(image_path: Path, context: str) -> VisionResult:
     from google import genai
     from google.genai import types
 
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=45_000))
     raw_bytes = image_path.read_bytes()
     suffix = image_path.suffix.lower()
     mime = "image/jpeg" if suffix in (".jpg", ".jpeg") else "image/png"
