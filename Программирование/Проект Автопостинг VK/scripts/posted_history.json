@@ -47,5 +47,12 @@
     "title": "Astron-RPA: развертывание агентной автоматизации на Python",
     "mode": "own_rss",
     "published_at": "2026-12-16T17:57:02+00:00"
+  },
+  {
+    "url": "https://github.com/cporter202/agentic-ai-apis",
+    "key": "https://github.com/cporter202/agentic-ai-apis",
+    "title": "Каталог из 2036 готовых API для автономных ИИ-агентов и MCP-серверов",
+    "mode": "own_rss",
+    "published_at": "2026-12-17T14:06:42+00:00"
   }
 ]
