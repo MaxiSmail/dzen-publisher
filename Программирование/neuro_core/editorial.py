@@ -93,6 +93,54 @@ def _is_retryable_model_error(exc: Exception) -> bool:
     )
 
 
+def _cloudflare_llm_call(system_prompt: str, user_prompt: str) -> tuple[str, str]:
+    """Fallback to Cloudflare Workers AI (Llama 3.3 70B) when Gemini Free Tier quota is exhausted."""
+    cf_account = get_env("CF_ACCOUNT_ID", "CLOUDFLARE_ACCOUNT_ID")
+    cf_token = get_env("CF_API_TOKEN", "CLOUDFLARE_API_TOKEN")
+    if not cf_account or not cf_token:
+        raise EditorialError("Cloudflare Workers AI credentials not configured for LLM fallback")
+
+    import requests
+
+    cf_models = (
+        "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        "@cf/qwen/qwen2.5-coder-32b-instruct",
+    )
+    last_exc: Exception | None = None
+    for cf_model in cf_models:
+        try:
+            url = f"https://api.cloudflare.com/client/v4/accounts/{cf_account}/ai/run/{cf_model}"
+            headers = {"Authorization": f"Bearer {cf_token}", "Content-Type": "application/json; charset=utf-8"}
+            payload = {
+                "messages": [
+                    {
+                        "role": "system",
+                        "content": system_prompt + "\n\nCRITICAL: Return ONLY one valid JSON object, no markdown fences or commentary.",
+                    },
+                    {"role": "user", "content": user_prompt},
+                ],
+                "max_tokens": 4096,
+                "temperature": 0.45,
+            }
+            resp = requests.post(url, headers=headers, json=payload, timeout=90)
+            resp.raise_for_status()
+            data = resp.json()
+            result = data.get("result") or {}
+            text = result.get("response")
+            if isinstance(text, dict):
+                return json.dumps(text, ensure_ascii=False), cf_model
+            if not text:
+                choices = result.get("choices") or []
+                if choices and isinstance(choices[0], dict):
+                    text = ((choices[0].get("message") or {}).get("content")) or ""
+            if isinstance(text, str) and text.strip():
+                return text, cf_model
+        except Exception as exc:
+            last_exc = exc
+            logger.warning("Cloudflare fallback model %s failed: %s", cf_model, exc)
+    raise EditorialError(f"Cloudflare LLM fallback failed: {last_exc}")
+
+
 def call_with_model_cascade(
     system_prompt: str,
     user_prompt: str,
@@ -100,7 +148,7 @@ def call_with_model_cascade(
     llm_fn: LLMCallable | None = None,
     models: list[str] | None = None,
 ) -> tuple[str, str]:
-    """Call LLM across configured model cascade, retrying transient 503 spikes and falling back on 404/429/503."""
+    """Call LLM across configured model cascade, retrying transient 503 spikes and falling back to CF Workers AI."""
     caller = llm_fn or _default_gemini_call
     cascade = models or get_editorial_model_cascade()
     last_exc: Exception | None = None
@@ -121,6 +169,12 @@ def call_with_model_cascade(
                 if not _is_retryable_model_error(exc) and llm_fn is not None:
                     raise
                 break
+    if llm_fn is None:
+        try:
+            logger.warning("All Gemini models exhausted (%s); switching to Cloudflare Workers AI 70B fallback...", last_exc)
+            return _cloudflare_llm_call(system_prompt, user_prompt)
+        except Exception as cf_exc:
+            logger.warning("Cloudflare LLM fallback also failed: %s", cf_exc)
     raise EditorialError(f"All editorial models failed: {last_exc}")
 
 
