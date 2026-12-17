@@ -107,5 +107,18 @@
     "link": "https://habr.com/ru/articles/1121634/?utm_campaign=1121634&utm_source=habrahabr&utm_medium=rss",
     "views": 0,
     "forwards": 0
+  },
+  {
+    "timestamp": 1797533291,
+    "title": "PerfectTed is making AI everyone’s advantage",
+    "tags": [
+      "chatgpt",
+      "api",
+      "workflows",
+      "perfectted"
+    ],
+    "link": "https://openai.com/business/customer-stories/perfectted",
+    "views": 0,
+    "forwards": 0
   }
 ]

@@ -309,5 +309,23 @@
     ],
     "channel": "telegram",
     "published_at": "2026-12-17T18:46:29+00:00"
+  },
+  {
+    "id": "282f67d51789",
+    "url": "https://openai.com/business/customer-stories/perfectted",
+    "title": "PerfectTed is making AI everyone’s advantage",
+    "topic_key": "advantage-everyone-making-perfectted-api-chatgpt",
+    "keywords": [
+      "chatgpt",
+      "api",
+      "workflows",
+      "perfectted",
+      "making",
+      "everyone",
+      "advantage",
+      "discover"
+    ],
+    "channel": "telegram",
+    "published_at": "2026-12-17T18:48:11+00:00"
   }
 ]
