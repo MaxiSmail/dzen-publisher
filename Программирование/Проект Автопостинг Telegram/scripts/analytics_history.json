@@ -67,5 +67,19 @@
     "link": "https://github.com/assafelovic/gpt-researcher",
     "views": 0,
     "forwards": 0
+  },
+  {
+    "timestamp": 1797510848,
+    "title": "Tons of Skills Marketplace: архитектура навыков для ИИ-агентов без привязки к модели",
+    "tags": [
+      "agent-skills",
+      "ai-agents",
+      "python",
+      "automation",
+      "architecture"
+    ],
+    "link": "https://github.com/jeremylongshore/tons-of-skills-marketplace",
+    "views": 0,
+    "forwards": 0
   }
 ]

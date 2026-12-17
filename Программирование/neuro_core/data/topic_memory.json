@@ -223,5 +223,22 @@
     ],
     "channel": "vk",
     "published_at": "2026-12-16T17:57:02+00:00"
+  },
+  {
+    "id": "97a609cb5838",
+    "url": "https://github.com/jeremylongshore/tons-of-skills-marketplace",
+    "title": "Tons of Skills Marketplace: архитектура навыков для ИИ-агентов без привязки к модели",
+    "topic_key": "marketplace-skills-tons-архитектура-ии-агентов-agent-skills",
+    "keywords": [
+      "agent-skills",
+      "ai",
+      "ai-agents",
+      "anthropic",
+      "automation",
+      "python",
+      "architecture"
+    ],
+    "channel": "telegram",
+    "published_at": "2026-12-17T12:34:08+00:00"
   }
 ]
