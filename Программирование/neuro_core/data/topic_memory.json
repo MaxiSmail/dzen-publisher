@@ -311,5 +311,25 @@
     ],
     "channel": "telegram",
     "published_at": "2026-12-17T19:00:26+00:00"
+  },
+  {
+    "id": "22a55d6fc957",
+    "url": "https://www.producthunt.com/products/nanocorp",
+    "title": "NanoCorp: ИИ-агенты для сборки, запуска и ведения онлайн-бизнеса",
+    "topic_key": "nanocorp-ведения-запуска-ии-агенты-онлайн-бизнеса-agents",
+    "keywords": [
+      "agents",
+      "nanocorp",
+      "that",
+      "build",
+      "launch",
+      "your",
+      "online",
+      "business",
+      "aiагенты",
+      "nanocorp"
+    ],
+    "channel": "telegram",
+    "published_at": "2026-12-18T11:47:24+00:00"
   }
 ]
