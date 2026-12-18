@@ -358,5 +358,25 @@
     ],
     "channel": "vk",
     "published_at": "2026-12-18T13:47:48+00:00"
+  },
+  {
+    "id": "487ff58a22ca",
+    "url": "https://habr.com/ru/articles/1122090/?utm_campaign=1122090&utm_source=habrahabr&utm_medium=rss",
+    "title": "Gemini Decision 2 в пайплайне памяти ИИ-агентов: ускорение в 1.77x и отказ от реранкера для 5 IDE",
+    "topic_key": "77x-decision-gemini-ide-ии-агентов-claude",
+    "keywords": [
+      "gemini",
+      "ии-агентов",
+      "claude",
+      "день",
+      "первый",
+      "decision",
+      "память",
+      "быстрее",
+      "ии агенты",
+      "разработка"
+    ],
+    "channel": "dzen",
+    "published_at": "2026-12-18T16:37:53+00:00"
   }
 ]
