@@ -61,5 +61,12 @@
     "title": "FinContext MCP: self-hosted MCP-сервер с остатками, платежами и кассовым разрывом",
     "mode": "own_rss",
     "published_at": "2026-12-17T18:51:51+00:00"
+  },
+  {
+    "url": "https://openai.com/business/customer-stories/perfectted",
+    "key": "dzen_archive:post_20261217_185318",
+    "title": "PerfectTed is making AI everyone’s advantage",
+    "mode": "dzen_adaptation",
+    "published_at": "2026-12-18T13:47:48+00:00"
   }
 ]
