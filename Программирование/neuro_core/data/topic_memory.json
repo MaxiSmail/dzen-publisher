@@ -378,5 +378,18 @@
     ],
     "channel": "dzen",
     "published_at": "2026-12-18T16:37:53+00:00"
+  },
+  {
+    "id": "910256d8eae8",
+    "url": "https://www.producthunt.com/products/radiq",
+    "title": "Radiq",
+    "topic_key": "radiq-автоматизация-видео-нейросети",
+    "keywords": [
+      "видео",
+      "нейросети",
+      "автоматизация"
+    ],
+    "channel": "telegram",
+    "published_at": "2026-12-18T18:44:59+00:00"
   }
 ]
