@@ -130,5 +130,19 @@
     "link": "https://www.producthunt.com/products/radiq",
     "views": 0,
     "forwards": 0
+  },
+  {
+    "timestamp": 1797678952,
+    "title": "Rattle от Anthropic: открытый код Rust-подобного языка с формальной верификацией",
+    "tags": [
+      "Rattle",
+      "Anthropic",
+      "Rust",
+      "GitHub",
+      "Верификация"
+    ],
+    "link": "https://habr.com/ru/articles/1122334/?utm_campaign=1122334&utm_source=habrahabr&utm_medium=rss",
+    "views": 0,
+    "forwards": 0
   }
 ]

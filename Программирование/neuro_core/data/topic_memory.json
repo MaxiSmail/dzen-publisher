@@ -391,5 +391,25 @@
     ],
     "channel": "telegram",
     "published_at": "2026-12-18T18:44:59+00:00"
+  },
+  {
+    "id": "414b924e208a",
+    "url": "https://habr.com/ru/articles/1122334/?utm_campaign=1122334&utm_source=habrahabr&utm_medium=rss",
+    "title": "Rattle от Anthropic: открытый код Rust-подобного языка с формальной верификацией",
+    "topic_key": "anthropic-rattle-rust-подобного-верификацией-код-github",
+    "keywords": [
+      "github",
+      "rattle",
+      "anthropic",
+      "один",
+      "язык",
+      "программирования",
+      "человеков",
+      "декабря",
+      "rattle",
+      "anthropic"
+    ],
+    "channel": "telegram",
+    "published_at": "2026-12-19T11:15:52+00:00"
   }
 ]
