@@ -68,5 +68,12 @@
     "title": "PerfectTed is making AI everyone’s advantage",
     "mode": "dzen_adaptation",
     "published_at": "2026-12-18T13:47:48+00:00"
+  },
+  {
+    "url": "https://habr.com/ru/articles/1122090/?utm_campaign=1122090&utm_source=habrahabr&utm_medium=rss",
+    "key": "dzen_archive:post_20261218_163318",
+    "title": "Gemini Decision 2 в пайплайне памяти ИИ-агентов: ускорение в 1.77x и отказ от реранкера для 5 IDE",
+    "mode": "dzen_adaptation",
+    "published_at": "2026-12-19T12:55:20+00:00"
   }
 ]
