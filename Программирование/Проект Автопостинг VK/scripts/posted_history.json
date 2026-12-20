@@ -75,5 +75,12 @@
     "title": "Gemini Decision 2 в пайплайне памяти ИИ-агентов: ускорение в 1.77x и отказ от реранкера для 5 IDE",
     "mode": "dzen_adaptation",
     "published_at": "2026-12-19T12:55:20+00:00"
+  },
+  {
+    "url": "https://habr.com/ru/articles/1122616/?utm_campaign=1122616&utm_source=habrahabr&utm_medium=rss",
+    "key": "https://habr.com/ru/articles/1122616/?utm_campaign=1122616&utm_source=habrahabr&utm_medium=rss",
+    "title": "Контекст без потерь: связка AGENTS.md и memory.md для ИИ-агентов",
+    "mode": "own_rss",
+    "published_at": "2026-12-20T13:05:16+00:00"
   }
 ]
