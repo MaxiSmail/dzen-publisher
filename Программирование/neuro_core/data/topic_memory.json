@@ -486,5 +486,23 @@
     ],
     "channel": "vk",
     "published_at": "2026-12-20T13:05:16+00:00"
+  },
+  {
+    "id": "32f91cc31686",
+    "url": "https://habr.com/ru/articles/1122618/?utm_campaign=1122618&utm_source=habrahabr&utm_medium=rss",
+    "title": "How удаление локальной LLM освобождает 0 байт: строим граф blob-ов и NTFS hardlink в утилите на 0.99 MiB",
+    "topic_key": "blob-ов-hardlink-llm-mib-ntfs-ollama",
+    "keywords": [
+      "llm",
+      "ollama",
+      "почему",
+      "удаление",
+      "локальной",
+      "освобождает",
+      "байт",
+      "строю"
+    ],
+    "channel": "dzen",
+    "published_at": "2026-12-20T16:07:13+00:00"
   }
 ]
