@@ -144,5 +144,19 @@
     "link": "https://habr.com/ru/articles/1122334/?utm_campaign=1122334&utm_source=habrahabr&utm_medium=rss",
     "views": 0,
     "forwards": 0
+  },
+  {
+    "timestamp": 1797765861,
+    "title": "Контроль межсетевого диалога агентов: предотвращаем скрытые протоколы",
+    "tags": [
+      "ии_агенты",
+      "пайплайны",
+      "автоматизация",
+      "безопасность_ии",
+      "системный_промптинг"
+    ],
+    "link": "https://habr.com/ru/articles/1122248/?utm_campaign=1122248&utm_source=habrahabr&utm_medium=rss",
+    "views": 0,
+    "forwards": 0
   }
 ]
