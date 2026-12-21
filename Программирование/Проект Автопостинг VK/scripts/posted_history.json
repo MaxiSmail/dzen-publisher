@@ -82,5 +82,12 @@
     "title": "Контекст без потерь: связка AGENTS.md и memory.md для ИИ-агентов",
     "mode": "own_rss",
     "published_at": "2026-12-20T13:05:16+00:00"
+  },
+  {
+    "url": "https://habr.com/ru/articles/1122618/?utm_campaign=1122618&utm_source=habrahabr&utm_medium=rss",
+    "key": "dzen_archive:post_20261220_160449",
+    "title": "How удаление локальной LLM освобождает 0 байт: строим граф blob-ов и NTFS hardlink в утилите на 0.99 MiB",
+    "mode": "dzen_adaptation",
+    "published_at": "2026-12-21T16:38:40+00:00"
   }
 ]
