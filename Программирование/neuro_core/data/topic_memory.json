@@ -504,5 +504,25 @@
     ],
     "channel": "dzen",
     "published_at": "2026-12-20T16:07:13+00:00"
+  },
+  {
+    "id": "b8d045f030b7",
+    "url": "https://www.producthunt.com/products/raycast",
+    "title": "Raycast Agents: запуск Claude Code и Codex в одном окне Mac",
+    "topic_key": "agents-claude-code-codex-mac-discussion",
+    "keywords": [
+      "agents",
+      "claude",
+      "raycast",
+      "code",
+      "codex",
+      "discussion",
+      "link",
+      "raycast",
+      "claudecode",
+      "codex"
+    ],
+    "channel": "telegram",
+    "published_at": "2026-12-21T13:51:15+00:00"
   }
 ]
