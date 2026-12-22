@@ -612,5 +612,18 @@
     ],
     "channel": "vk",
     "published_at": "2026-12-22T14:57:01+00:00"
+  },
+  {
+    "id": "b33eed4809b0",
+    "url": "https://habr.com/ru/articles/1123830/?utm_campaign=1123830&utm_source=habrahabr&utm_medium=rss",
+    "title": "Исследователи нашли больше 8 тысяч вредоносных скиллов",
+    "topic_key": "больше-вредоносных-исследователи-нашли-скиллов-автоматизация",
+    "keywords": [
+      "видео",
+      "нейросети",
+      "автоматизация"
+    ],
+    "channel": "telegram",
+    "published_at": "2026-12-22T20:20:22+00:00"
   }
 ]
