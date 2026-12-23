@@ -671,5 +671,25 @@
     ],
     "channel": "vk",
     "published_at": "2026-12-23T14:36:46+00:00"
+  },
+  {
+    "id": "c8d5914df372",
+    "url": "https://www.producthunt.com/products/lelu-ai",
+    "title": "How Lelu Revolutionizes Guardrails for Claude Code, Codex and AI Agents Discussion",
+    "topic_key": "agents-claude-code-codex-discussion-link",
+    "keywords": [
+      "claude",
+      "agents",
+      "lelu",
+      "guardrails",
+      "code",
+      "codex",
+      "discussion",
+      "link",
+      "lelu",
+      "ии"
+    ],
+    "channel": "dzen",
+    "published_at": "2026-12-23T17:22:12+00:00"
   }
 ]
