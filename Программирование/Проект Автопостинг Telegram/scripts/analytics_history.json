@@ -208,5 +208,17 @@
     "link": "https://habr.com/ru/articles/1123830/?utm_campaign=1123830&utm_source=habrahabr&utm_medium=rss",
     "views": 0,
     "forwards": 0
+  },
+  {
+    "timestamp": 1798030935,
+    "title": "Just Released: Bob - Открытый Источник 3D Движка для Вашего ИИ Агента",
+    "tags": [
+      "open-source",
+      "agent",
+      "engine"
+    ],
+    "link": "https://www.producthunt.com/products/bob-6",
+    "views": 0,
+    "forwards": 0
   }
 ]
