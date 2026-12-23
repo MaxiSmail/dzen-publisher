@@ -96,5 +96,12 @@
     "title": "How Cape Революционизирует Совместный Дизайн для ИИ-агентов и Людей",
     "mode": "dzen_adaptation",
     "published_at": "2026-12-22T14:57:01+00:00"
+  },
+  {
+    "url": "https://habr.com/ru/articles/1124266/?utm_campaign=1124266&utm_source=habrahabr&utm_medium=rss",
+    "key": "https://habr.com/ru/articles/1124266/?utm_campaign=1124266&utm_source=habrahabr&utm_medium=rss",
+    "title": "Слепой ИИ-плейтестер для сайта: 845 находок и фильтр от дублей",
+    "mode": "own_rss",
+    "published_at": "2026-12-23T14:36:46+00:00"
   }
 ]
