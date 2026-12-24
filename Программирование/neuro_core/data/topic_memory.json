@@ -691,5 +691,25 @@
     ],
     "channel": "dzen",
     "published_at": "2026-12-23T17:22:12+00:00"
+  },
+  {
+    "id": "8ba981ba37e2",
+    "url": "https://www.producthunt.com/products/n8n-io",
+    "title": "n8n: открытое рабочее пространство для ИИ-агентов разработки и ботов",
+    "topic_key": "n8n-ботов-ии-агентов-открытое-пространство-agents",
+    "keywords": [
+      "n8n",
+      "agents",
+      "open-source",
+      "werk",
+      "coding",
+      "bots",
+      "workspace",
+      "discussion",
+      "opensource",
+      "ии_агенты"
+    ],
+    "channel": "telegram",
+    "published_at": "2026-12-24T12:58:57+00:00"
   }
 ]
