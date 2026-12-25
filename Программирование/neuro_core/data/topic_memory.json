@@ -799,5 +799,18 @@
     ],
     "channel": "dzen",
     "published_at": "2026-12-25T17:22:25+00:00"
+  },
+  {
+    "id": "52b0fb214e93",
+    "url": "https://habr.com/ru/articles/1125298/?utm_campaign=1125298&utm_source=habrahabr&utm_medium=rss",
+    "title": "Не доверяй одному вызову LLM: кворум vision-моделей и автопроверка в ReAct-пайплайн",
+    "topic_key": "llm-react-пайплайн-vision-моделей-автопроверка-вызову-автоматизация",
+    "keywords": [
+      "видео",
+      "нейросети",
+      "автоматизация"
+    ],
+    "channel": "telegram",
+    "published_at": "2026-12-25T19:42:13+00:00"
   }
 ]

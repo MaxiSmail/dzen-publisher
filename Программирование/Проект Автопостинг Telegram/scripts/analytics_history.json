@@ -259,5 +259,16 @@
     "link": "https://habr.com/ru/articles/1125102/?utm_campaign=1125102&utm_source=habrahabr&utm_medium=rss",
     "views": 0,
     "forwards": 0
+  },
+  {
+    "timestamp": 1798227733,
+    "title": "Видео: Не доверяй одному вызову LLM: кворум vision-моделей и автопроверка в ReAct-пайплайн",
+    "tags": [
+      "видео",
+      "нейросети"
+    ],
+    "link": "https://habr.com/ru/articles/1125298/?utm_campaign=1125298&utm_source=habrahabr&utm_medium=rss",
+    "views": 0,
+    "forwards": 0
   }
 ]
