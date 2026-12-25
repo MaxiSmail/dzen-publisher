@@ -245,5 +245,19 @@
     "link": "https://www.producthunt.com/products/n8n-io",
     "views": 0,
     "forwards": 0
+  },
+  {
+    "timestamp": 1798204121,
+    "title": "Claude легко перекладывает JSON'ы, но плывёт на LLM-автоматизации: как AQVEN учит агента собирать AI workflow пачками",
+    "tags": [
+      "claude",
+      "llm-автоматизации",
+      "агента",
+      "workflow",
+      "автоматизации"
+    ],
+    "link": "https://habr.com/ru/articles/1125102/?utm_campaign=1125102&utm_source=habrahabr&utm_medium=rss",
+    "views": 0,
+    "forwards": 0
   }
 ]
