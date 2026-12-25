@@ -781,5 +781,23 @@
     ],
     "channel": "vk",
     "published_at": "2026-12-25T14:35:42+00:00"
+  },
+  {
+    "id": "fc60d3693bf4",
+    "url": "https://habr.com/ru/articles/1125306/?utm_campaign=1125306&utm_source=habrahabr&utm_medium=rss",
+    "title": "How date-fns попала в ФНС: собираю каталог MCP-серверов для российских сервисов",
+    "topic_key": "date-fns-mcp-серверов-каталог-попала-российских-claude",
+    "keywords": [
+      "mcp-серверов",
+      "mcp-сервер",
+      "mcp-серверы",
+      "claude",
+      "date-fns",
+      "попала",
+      "собираю",
+      "каталог"
+    ],
+    "channel": "dzen",
+    "published_at": "2026-12-25T17:22:25+00:00"
   }
 ]
