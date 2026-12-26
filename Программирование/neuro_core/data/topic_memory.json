@@ -812,5 +812,25 @@
     ],
     "channel": "telegram",
     "published_at": "2026-12-25T19:42:13+00:00"
+  },
+  {
+    "id": "4af2f5b899c3",
+    "url": "https://habr.com/ru/companies/bothub/articles/1125450/?utm_campaign=1125450&utm_source=habrahabr&utm_medium=rss",
+    "title": "Открытые веса вместо облачных API: как удержать бюджет агентных роев",
+    "topic_key": "api-агентных-бюджет-веса-вместо-llm",
+    "keywords": [
+      "llm",
+      "агентов",
+      "api",
+      "китайские",
+      "открытыми",
+      "весами",
+      "почему",
+      "бизнесу",
+      "open_weights",
+      "llm_ops"
+    ],
+    "channel": "telegram",
+    "published_at": "2026-12-26T12:23:56+00:00"
   }
 ]

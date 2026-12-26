@@ -270,5 +270,19 @@
     "link": "https://habr.com/ru/articles/1125298/?utm_campaign=1125298&utm_source=habrahabr&utm_medium=rss",
     "views": 0,
     "forwards": 0
+  },
+  {
+    "timestamp": 1798287836,
+    "title": "Открытые веса вместо облачных API: как удержать бюджет агентных роев",
+    "tags": [
+      "open_weights",
+      "llm_ops",
+      "vllm",
+      "ии_агенты",
+      "инфраструктура"
+    ],
+    "link": "https://habr.com/ru/companies/bothub/articles/1125450/?utm_campaign=1125450&utm_source=habrahabr&utm_medium=rss",
+    "views": 0,
+    "forwards": 0
   }
 ]
