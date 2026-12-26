@@ -117,5 +117,12 @@
     "title": "Vercel Drives: постоянное файловое хранилище для ИИ-агентов без песочницы",
     "mode": "own_rss",
     "published_at": "2026-12-25T14:35:42+00:00"
+  },
+  {
+    "url": "https://habr.com/ru/articles/1125306/?utm_campaign=1125306&utm_source=habrahabr&utm_medium=rss",
+    "key": "dzen_archive:post_20261225_172021",
+    "title": "How date-fns попала в ФНС: собираю каталог MCP-серверов для российских сервисов",
+    "mode": "dzen_adaptation",
+    "published_at": "2026-12-26T13:58:49+00:00"
   }
 ]

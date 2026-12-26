@@ -832,5 +832,32 @@
     ],
     "channel": "telegram",
     "published_at": "2026-12-26T12:23:56+00:00"
+  },
+  {
+    "id": "d1f14b558bdf",
+    "url": "",
+    "title": "Бесплатный ИИ-арсенал 2026: как заменить штат сотрудников одной нейросетью",
+    "topic_key": "бесплатный-заменить-ии-арсенал-нейросетью-одной",
+    "keywords": [],
+    "channel": "vk",
+    "published_at": "2026-12-15T03:08:09+00:00"
+  },
+  {
+    "id": "547db4e070a3",
+    "url": "https://habr.com/ru/articles/1125306/?utm_campaign=1125306&utm_source=habrahabr&utm_medium=rss",
+    "title": "How date-fns попала в ФНС: собираю каталог MCP-серверов для российских сервисов",
+    "topic_key": "158-date-fns-mcp-серверов-каталога-попала-claude",
+    "keywords": [
+      "mcp-серверов",
+      "mcp-сервер",
+      "mcp-серверы",
+      "claude",
+      "date-fns",
+      "попала",
+      "собираю",
+      "каталог"
+    ],
+    "channel": "vk",
+    "published_at": "2026-12-26T13:58:49+00:00"
   }
 ]
