@@ -859,5 +859,24 @@
     ],
     "channel": "vk",
     "published_at": "2026-12-26T13:58:49+00:00"
+  },
+  {
+    "id": "3ea2e3a1d5d2",
+    "url": "https://habr.com/ru/articles/1125646/?utm_campaign=1125646&utm_source=habrahabr&utm_medium=rss",
+    "title": "Как я хотела построить автономную AI-команду разработчиков. Paperclip, Codex + Harness",
+    "topic_key": "ai-команду-codex-harness-paperclip-автономную-агенту",
+    "keywords": [
+      "paperclip",
+      "агенту",
+      "хотела",
+      "построить",
+      "автономную",
+      "ai-команду",
+      "разработчиков",
+      "codex",
+      "автономная ai-команда"
+    ],
+    "channel": "telegram",
+    "published_at": "2026-12-27T12:45:26+00:00"
   }
 ]

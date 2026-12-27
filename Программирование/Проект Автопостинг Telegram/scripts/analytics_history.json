@@ -284,5 +284,17 @@
     "link": "https://habr.com/ru/companies/bothub/articles/1125450/?utm_campaign=1125450&utm_source=habrahabr&utm_medium=rss",
     "views": 0,
     "forwards": 0
+  },
+  {
+    "timestamp": 1798375526,
+    "title": "Как я хотела построить автономную AI-команду разработчиков. Paperclip, Codex + Harness",
+    "tags": [
+      "paperclip",
+      "codex",
+      "автономная ai-команда"
+    ],
+    "link": "https://habr.com/ru/articles/1125646/?utm_campaign=1125646&utm_source=habrahabr&utm_medium=rss",
+    "views": 0,
+    "forwards": 0
   }
 ]
