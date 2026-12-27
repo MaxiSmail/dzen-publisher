@@ -907,5 +907,23 @@
     ],
     "channel": "vk",
     "published_at": "2026-12-27T14:23:03+00:00"
+  },
+  {
+    "id": "f006d6ffbacf",
+    "url": "https://habr.com/ru/articles/1125792/?utm_campaign=1125792&utm_source=habrahabr&utm_medium=rss",
+    "title": "How научить агента делить задачу на части и раздавать их другим агентам",
+    "topic_key": "агента-агентам-делить-другим-задачу-claude",
+    "keywords": [
+      "агента",
+      "агентам",
+      "myllm",
+      "агентов",
+      "claude",
+      "научил",
+      "делить",
+      "задачу"
+    ],
+    "channel": "dzen",
+    "published_at": "2026-12-27T17:32:50+00:00"
   }
 ]
