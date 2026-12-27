@@ -124,5 +124,12 @@
     "title": "How date-fns попала в ФНС: собираю каталог MCP-серверов для российских сервисов",
     "mode": "dzen_adaptation",
     "published_at": "2026-12-26T13:58:49+00:00"
+  },
+  {
+    "url": "https://habr.com/ru/articles/1125674/?utm_campaign=1125674&utm_source=habrahabr&utm_medium=rss",
+    "key": "https://habr.com/ru/articles/1125674/?utm_campaign=1125674&utm_source=habrahabr&utm_medium=rss",
+    "title": "How запустить Gemma 4 на Xbox Series S",
+    "mode": "own_rss",
+    "published_at": "2026-12-27T14:23:03+00:00"
   }
 ]

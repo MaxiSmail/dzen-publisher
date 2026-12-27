@@ -878,5 +878,34 @@
     ],
     "channel": "telegram",
     "published_at": "2026-12-27T12:45:26+00:00"
+  },
+  {
+    "id": "d1f14b558bdf",
+    "url": "",
+    "title": "Бесплатный ИИ-арсенал 2026: как заменить штат сотрудников одной нейросетью",
+    "topic_key": "бесплатный-заменить-ии-арсенал-нейросетью-одной",
+    "keywords": [],
+    "channel": "vk",
+    "published_at": "2026-12-15T03:08:09+00:00"
+  },
+  {
+    "id": "36474371b3c0",
+    "url": "https://habr.com/ru/articles/1125674/?utm_campaign=1125674&utm_source=habrahabr&utm_medium=rss",
+    "title": "How запустить Gemma 4 на Xbox Series S",
+    "topic_key": "gemma-series-xbox-запустить-агент-помогал",
+    "keywords": [
+      "агент",
+      "запустить",
+      "gemma",
+      "xbox",
+      "series",
+      "хотелось",
+      "чтобы",
+      "помогал",
+      "gemma 4",
+      "xbox series s"
+    ],
+    "channel": "vk",
+    "published_at": "2026-12-27T14:23:03+00:00"
   }
 ]
