@@ -131,5 +131,12 @@
     "title": "How запустить Gemma 4 на Xbox Series S",
     "mode": "own_rss",
     "published_at": "2026-12-27T14:23:03+00:00"
+  },
+  {
+    "url": "https://habr.com/ru/articles/1125792/?utm_campaign=1125792&utm_source=habrahabr&utm_medium=rss",
+    "key": "dzen_archive:post_20261227_173017",
+    "title": "How научить агента делить задачу на части и раздавать их другим агентам",
+    "mode": "dzen_adaptation",
+    "published_at": "2026-12-28T17:29:57+00:00"
   }
 ]
