@@ -10,6 +10,7 @@ if hasattr(sys.stderr, "reconfigure"):
 
 import config  # noqa: E402
 from neuro_core.art_director import ArtDirector, build_clean_flux_prompt  # noqa: E402
+from neuro_core.config_shared import BRAND_NAME  # noqa: E402
 from neuro_core.models import ChannelType, EditorialDraft, ThemeMode, VisualKind, VisualSpec  # noqa: E402
 from neuro_core.vision_gate import VisionCallable  # noqa: E402
 
@@ -24,12 +25,8 @@ def generate_cover_image(
     vision_fn: Optional[VisionCallable] = None,
     http_session: Any | None = None,
 ) -> Path:
-    """
-    Генератор 16:9 редакционных обложек для Дзена через neuro_core.ArtDirector
-    (Cloudflare FLUX.1 -> HF -> Gemini Imagen -> локальная HTML/CSS карточка Linear/Vercel)
-    с обязательной Vision-проверкой. Строго без водяных знаков и негативных префиксов.
-    """
-    print(f"Генерация 16:9 обложки для Дзена: '{article_title_or_prompt[:60]}...'")
+    """Генератор 16:9 редакционных обложек для Дзена (Leonardo Lucid Origin / FLUX.2 Dev + Vision Gate)."""
+    print(f"Генерация 16:9 журнальной обложки для Дзена: '{article_title_or_prompt[:60]}...'")
     clean_prompt = build_clean_flux_prompt(f"{article_title_or_prompt} ({topic_keyword})")
     seed = random.randint(1, 1000000)
     output_path = config.IMAGE_DIR / f"{filename_prefix}_{seed}.png"
@@ -38,8 +35,8 @@ def generate_cover_image(
     path, backend = director.generate_16x9_cover(
         clean_prompt,
         output_path,
-        title_fallback=article_title_or_prompt[:80] or "НейроСети 2026",
-        subtitle_fallback="Практический разбор и рабочие промпты",
+        title_fallback=article_title_or_prompt[:76] or BRAND_NAME,
+        subtitle_fallback="",
         use_remote_apis=use_remote_apis,
         require_vision_llm=require_vision_llm,
     )
@@ -79,13 +76,13 @@ def generate_article_visuals(
     http_session: Any | None = None,
 ) -> tuple[Path, list[Path]]:
     """
-    Генерирует полный комплект визуалов для статьи Дзена (2–3 штуки):
-    обложку 16:9 (cover_path) + 1–2 встроенные схемы/сравнения (inline_images).
+    Генерирует чистый комплект из 2–3 визуалов для статьи Дзена:
+    журнальная обложка 16:9 (Leonardo / FLUX.2 Dev) + 1–2 воздушные инфографики/таблицы в стиле Т—Ж.
     """
     target_dir = Path(output_dir) if output_dir else config.IMAGE_DIR
     target_dir.mkdir(parents=True, exist_ok=True)
 
-    title = str(article_data.get("title") or "НейроСети 2026").strip()
+    title = str(article_data.get("title") or BRAND_NAME).strip()
     raw_visuals = article_data.get("visuals") or []
     visual_specs: list[VisualSpec] = []
     for item in raw_visuals:
@@ -102,74 +99,47 @@ def generate_article_visuals(
             VisualSpec(
                 kind=VisualKind.DZEN_COVER,
                 title=title,
-                subtitle="Практический разбор и рабочие промпты",
-                badge="НейроСети 2026 • dzen.ru/neuro_hacks_ai",
-                theme=ThemeMode.DARK,
+                subtitle="",
+                badge=BRAND_NAME,
+                theme=ThemeMode.LIGHT,
                 flux_scene=build_clean_flux_prompt(str(article_data.get("image_prompt") or title)),
                 width=1280,
                 height=720,
             ),
             VisualSpec(
                 kind=VisualKind.DZEN_DIAGRAM,
-                title="Схема внедрения по шагам",
-                subtitle="Пошаговый пайплайн",
-                badge="НейроСети 2026 • dzen.ru/neuro_hacks_ai",
+                title="Короткая схема: как применить на практике",
+                subtitle="3 шага без лишней теории",
+                badge=BRAND_NAME,
                 steps=[
-                    "1. Подготовка данных и ограничений задачи",
-                    "2. Настройка системного промпта и модели",
-                    "3. Валидация выхода и перенос в процесс",
+                    "Задайте нейросети контекст, цель и формат вывода",
+                    "Проверьте результат на реальных фактах и цифрах",
+                    "Сохраните удачный шаблон для повторных задач",
                 ],
                 theme=ThemeMode.LIGHT,
                 width=1280,
                 height=720,
             ),
-            VisualSpec(
-                kind=VisualKind.FLUX_PHOTO,
-                title="Практический сценарий",
-                subtitle="Разбор инструмента в работе",
-                badge="НейроСети 2026 • dzen.ru/neuro_hacks_ai",
-                flux_scene=build_clean_flux_prompt(
-                    f"{article_data.get('image_prompt') or title}, close-up architectural desk workflow details, soft natural daylight"
-                ),
-                theme=ThemeMode.DARK,
-                width=1280,
-                height=720,
-            ),
-            VisualSpec(
-                kind=VisualKind.DZEN_DIAGRAM,
-                title="Чек-лист проверки результата",
-                subtitle="Контроль качества на практике",
-                badge="НейроСети 2026 • dzen.ru/neuro_hacks_ai",
-                steps=[
-                    "Вход: фиксируем контекст и формат вывода",
-                    "Обработка: применяем рабочий промпт-шаблон",
-                    "Контроль: проверяем факты и точность",
-                ],
-                theme=ThemeMode.DARK,
-                width=1280,
-                height=720,
-            ),
         ]
 
-    # Гарантируем от 2 до 4 визуалов на статью (обложка + до 3 встроенных по тексту)
     if len(visual_specs) < 2:
         visual_specs.append(
             VisualSpec(
                 kind=VisualKind.DZEN_DIAGRAM,
-                title="Ключевой алгоритм работы",
-                subtitle="Пошаговая схема для практики",
-                badge="НейроСети 2026 • dzen.ru/neuro_hacks_ai",
+                title="Ключевой порядок действий",
+                subtitle="Что сделать прямо сейчас",
+                badge=BRAND_NAME,
                 steps=[
-                    "Вход: задача и контекст",
-                    "Обработка: промпт-шаблон",
-                    "Контроль: проверка фактов и формата",
+                    "Соберите исходные данные для задачи",
+                    "Запустите проверенный промпт-шаблон",
+                    "Сделайте быструю проверку перед отправкой",
                 ],
                 theme=ThemeMode.LIGHT,
                 width=1280,
                 height=720,
             )
         )
-    visual_specs = visual_specs[:4]
+    visual_specs = visual_specs[:3]
 
     draft = EditorialDraft(
         channel=ChannelType.DZEN,

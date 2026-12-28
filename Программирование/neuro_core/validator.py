@@ -1,13 +1,13 @@
-"""Deterministic R1/R5 content, formatting, and prompt safety guards."""
+"""Deterministic content, formatting, editorial quality, and prompt safety guards for «НейроСети 2027»."""
 
 from __future__ import annotations
 
 import html
 import re
 from html.parser import HTMLParser
-from typing import Iterable
 
 from neuro_core.config_shared import (
+    BANNED_ESSAY_HEADINGS,
     BANNED_HYPE_PHRASES,
     BANNED_PROMPT_TOKENS,
     BRAND_NAME,
@@ -15,6 +15,7 @@ from neuro_core.config_shared import (
     DZEN_HANDLE,
     TELEGRAM_CAPTION_MAX_LEN,
     TELEGRAM_CHANNEL,
+    TELEGRAM_TEXT_MAX_LEN,
     VK_HANDLE,
 )
 from neuro_core.models import ChannelType, EditorialDraft, ValidationResult
@@ -28,20 +29,21 @@ _KNOWN_HTML_TAG_RE = re.compile(
 _STALE_YEAR_RE = re.compile(r"(?<!\d)(2024|2025)(?!\d)")
 _URL_RE = re.compile(r"https?://\S+")
 
-_CTA_LINE_PREFIXES = ("⚡", "🔗", "🎁")
+_CTA_LINE_PREFIXES = ("⚡", "🔗", "🎁", "📖", "→")
 _CTA_HANDLES_AND_MARKERS = (
     BRAND_NAME.lower(),
+    "нейросети 2026",
+    "нейросети 2027",
     TELEGRAM_CHANNEL.lower(),
     VK_HANDLE.lower(),
     DZEN_HANDLE.lower(),
     "источник",
     "канал:",
-    "сотрудничество:",
-    "материалы в боте",
-    "готовые паки промптов",
-    "готовые шаблоны",
-    "полную библиотеку готовых промптов",
-    "полную подборку готовых промптов",
+    "полный разбор",
+    "подробный разбор",
+    "читать в дзене",
+    "шпаргалка и промпт",
+    "готовые промпты",
 )
 
 _TELEGRAM_ALLOWED_TAGS = {"b", "strong", "i", "em", "u", "s", "code", "pre", "a", "tg-spoiler", "blockquote"}
@@ -84,7 +86,7 @@ class _TelegramHTMLValidator(HTMLParser):
 
 
 def sanitize_dzen_markdown_links(text: str) -> str:
-    """Convert raw Markdown links [label](url) to clean plain text for Dzen editor."""
+    """Convert raw Markdown links [label](url) and raw **bold** asterisks to clean plain text for Dzen editor."""
 
     def _replace(match: re.Match[str]) -> str:
         label = match.group(1).strip()
@@ -93,7 +95,10 @@ def sanitize_dzen_markdown_links(text: str) -> str:
             return url
         return f"{label}: {url}"
 
-    return _MD_LINK_RE.sub(_replace, text or "")
+    cleaned = _MD_LINK_RE.sub(_replace, text or "")
+    # Strip raw Markdown bold/italic stars so they never render literally in Dzen
+    cleaned = re.sub(r"\*\*(.+?)\*\*", r"\1", cleaned)
+    return cleaned
 
 
 def _is_trailing_cta_line(line: str) -> bool:
@@ -103,11 +108,8 @@ def _is_trailing_cta_line(line: str) -> bool:
     if stripped.startswith(_CTA_LINE_PREFIXES):
         return True
     lower = stripped.lower()
-    # Strip lines that consist primarily of brand handles/CTA boilerplate without body prose
-    if any(marker in lower for marker in _CTA_HANDLES_AND_MARKERS):
-        # If it has no sentence-ending period/exclamation or is just a short CTA line, treat as CTA tail
-        if len(stripped) <= 140:
-            return True
+    if any(marker in lower for marker in _CTA_HANDLES_AND_MARKERS) and len(stripped) <= 160:
+        return True
     return False
 
 
@@ -128,7 +130,7 @@ def _strip_hashtags_and_tags(text: str) -> str:
 
 
 def check_no_closing_question(text: str) -> list[str]:
-    """Ensure the post does NOT end with a reader question or comment-bait phrase."""
+    """Ensure the post does NOT end with cheap comment-bait phrases or rhetorical closing questions."""
     violations: list[str] = []
     cleaned = _strip_hashtags_and_tags(text)
     if not cleaned:
@@ -141,7 +143,6 @@ def check_no_closing_question(text: str) -> list[str]:
 
     lines = [ln.strip() for ln in cleaned.splitlines() if ln.strip()]
     closing_block = "\n".join(lines[-3:]) if lines else ""
-    # Strip trailing emojis/quotes/non-word symbols after punctuation while preserving .!?
     closing_block = re.sub(r"[^\wа-яА-ЯёЁ.!?]+$", "", closing_block).strip()
     raw_sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", closing_block) if s.strip()]
     sentences = [s for s in raw_sentences if re.search(r"[A-Za-zА-Яа-яЁё0-9]", s)]
@@ -153,7 +154,7 @@ def check_no_closing_question(text: str) -> list[str]:
 
 
 def check_telegram_html_budget(html_text: str, max_len: int = TELEGRAM_CAPTION_MAX_LEN) -> list[str]:
-    """Validate final assembled Telegram caption length and balanced HTML tags."""
+    """Validate final assembled Telegram message/caption length and balanced HTML tags."""
     violations: list[str] = []
     text = html_text or ""
     if len(text) > max_len:
@@ -173,12 +174,10 @@ def _trim_plain_text_for_html(plain_text: str, budget: int) -> str:
     if not text:
         return ""
 
-    # Try full text escaped first
     escaped_full = html.escape(text, quote=False)
     if len(escaped_full) <= budget:
         return escaped_full
 
-    # Binary search longest prefix whose escaped form + '...' fits budget
     suffix = "..." if budget > 3 else ""
     target_escaped_budget = budget - len(suffix)
     lo, hi = 0, len(text)
@@ -193,12 +192,11 @@ def _trim_plain_text_for_html(plain_text: str, budget: int) -> str:
             hi = mid - 1
 
     cut = text[:best].rstrip()
-    # Snap back to sentence or word boundary if we didn't capture the whole string
     if best < len(text) and cut:
         sent_pos = max(cut.rfind(". "), cut.rfind("! "))
         if sent_pos >= int(len(cut) * 0.55):
             cut = cut[: sent_pos + 1].rstrip()
-        elif " " in cut and text[best:best + 1] not in ("", " "):
+        elif " " in cut and text[best : best + 1] not in ("", " "):
             cut = cut.rsplit(" ", 1)[0].rstrip(" ,;:-")
 
     return f"{html.escape(cut, quote=False)}{suffix}" if cut else ""
@@ -210,12 +208,12 @@ def assemble_telegram_caption(
     cta_html: str | None = None,
     max_len: int = TELEGRAM_CAPTION_MAX_LEN,
 ) -> str:
-    """Assemble final Telegram photo caption strictly <= max_len with balanced HTML."""
+    """Assemble final Telegram photo caption or text post strictly <= max_len with balanced HTML."""
     clean_body = (body_html or "").strip()
     tail_parts: list[str] = []
     if source_url and source_url.strip() and source_url.strip() not in clean_body:
         tail_parts.append(f'🔗 <a href="{html.escape(source_url.strip(), quote=True)}">Источник</a>')
-    if cta_html and cta_html.strip():
+    if cta_html and cta_html.strip() and cta_html.strip() not in clean_body:
         tail_parts.append(cta_html.strip())
 
     tail = "\n\n".join(tail_parts)
@@ -227,7 +225,6 @@ def assemble_telegram_caption(
     sep_len = 2 if (clean_body and tail) else 0
     body_budget = max_len - len(tail) - sep_len
 
-    # If tail itself exceeds max_len, drop source link first or trim tail safely
     if body_budget < 40 and len(tail_parts) > 1:
         tail = tail_parts[-1]
         sep_len = 2 if (clean_body and tail) else 0
@@ -237,7 +234,6 @@ def assemble_telegram_caption(
         plain_all = html.unescape(_KNOWN_HTML_TAG_RE.sub(" ", assembled))
         return _trim_plain_text_for_html(plain_all, max_len)
 
-    # First try keeping whole balanced HTML paragraphs from clean_body
     paragraphs = [p.strip() for p in re.split(r"\n{2,}", clean_body) if p.strip()]
     kept: list[str] = []
     for para in paragraphs:
@@ -249,7 +245,6 @@ def assemble_telegram_caption(
 
     if kept:
         trimmed_body = "\n\n".join(kept)
-        # If there are remaining paragraphs and substantial budget left, trim the next paragraph safely
         if len(kept) < len(paragraphs):
             rem_budget = body_budget - len(trimmed_body) - 2
             if rem_budget >= 80:
@@ -282,13 +277,33 @@ def check_vk_formatting(text: str) -> list[str]:
             violations.append("vk_triple_chevron_prefix_forbidden")
             break
 
-    # Check uppercase word ratio across alphabetic words of length >= 3 (excluding URLs & hashtags)
     text_no_urls = _URL_RE.sub(" ", content)
     words = re.findall(r"[A-Za-zА-Яа-яЁё]{3,}", text_no_urls)
     if len(words) >= 6:
         upper_words = [
-            w for w in words
-            if w.isupper() and w not in {"GPT", "LLM", "API", "RAG", "CLI", "MCP", "TTS", "PDF", "SQL", "IDE", "JSON", "HTML", "CSS", "RSS", "SDK"}
+            w
+            for w in words
+            if w.isupper()
+            and w
+            not in {
+                "GPT",
+                "LLM",
+                "API",
+                "RAG",
+                "CLI",
+                "MCP",
+                "TTS",
+                "PDF",
+                "SQL",
+                "IDE",
+                "JSON",
+                "HTML",
+                "CSS",
+                "RSS",
+                "SDK",
+                "VPN",
+                "CRM",
+            }
         ]
         ratio = len(upper_words) / len(words)
         if ratio >= 0.25:
@@ -298,7 +313,7 @@ def check_vk_formatting(text: str) -> list[str]:
 
 
 def check_image_prompt_safety(prompt: str) -> list[str]:
-    """Validate that positive image prompts do not contain banned tokens or Avoid: clauses."""
+    """Validate that positive image prompts do not contain banned AI-slop tokens or Avoid: clauses."""
     violations: list[str] = []
     lower = (prompt or "").lower()
     for token in BANNED_PROMPT_TOKENS:
@@ -321,13 +336,44 @@ def check_hype_cliches(text: str) -> list[str]:
     return [f"banned_hype_cliche:{p}" for p in BANNED_HYPE_PHRASES if p in lower]
 
 
+def check_dzen_editorial_quality(text: str, draft: EditorialDraft) -> list[str]:
+    """Catch essay-like headings, trivial prompts, English titles, and raw Markdown leaked into visuals."""
+    violations: list[str] = []
+
+    # 1. Title must be localized to Russian
+    if draft.title and not re.search(r"[А-Яа-яЁё]{3,}", draft.title):
+        violations.append("title_not_localized_to_russian")
+
+    # 2. Catch robotic school-essay headings like '## Введение' / '## Вывод'
+    for line in (text or "").splitlines():
+        s = line.strip()
+        if s.startswith("## "):
+            h_clean = re.sub(r"[^\w\sа-яА-ЯёЁ-]", "", s[3:].strip().lower()).strip()
+            if h_clean in BANNED_ESSAY_HEADINGS:
+                violations.append(f"robotic_essay_heading:{h_clean}")
+
+    # 3. Ensure [PROMPT] blocks are genuinely detailed, not 5-word placeholders
+    prompts = re.findall(r"\[PROMPT\](.*?)\[/PROMPT\]", text or "", flags=re.DOTALL)
+    if prompts and all(len(p.strip()) < 65 for p in prompts):
+        violations.append("trivial_prompt_block_too_short")
+
+    # 4. Ensure no raw '##' or truncated ellipses leaked into visual cards
+    for idx, vis in enumerate(draft.visuals):
+        for field_val in [vis.title, vis.subtitle, *vis.steps, *vis.bullets]:
+            if "## " in (field_val or "") or "[PROMPT]" in (field_val or "") or "[[VISUAL_" in (field_val or ""):
+                violations.append(f"raw_markup_in_visual_{idx}")
+                break
+
+    return violations
+
+
 def validate_draft(
     draft: EditorialDraft,
     *,
     strict_length: bool = True,
     sanitize: bool = True,
 ) -> ValidationResult:
-    """Run all deterministic channel & compliance checks on an EditorialDraft."""
+    """Run all deterministic channel, editorial quality & compliance checks on an EditorialDraft."""
     violations: list[str] = []
     text = draft.assembled_text or draft.body
 
@@ -337,7 +383,7 @@ def validate_draft(
     if not (draft.title or "").strip():
         violations.append("missing_title")
 
-    # Shared content invariants (check both assembled_text and draft.body so appended CTAs never mask closing questions)
+    # Shared content invariants
     q_violations = check_no_closing_question(text)
     if (draft.body or "").strip() and draft.body.strip() != text.strip():
         for v in check_no_closing_question(draft.body):
@@ -358,7 +404,7 @@ def validate_draft(
     if draft.channel == ChannelType.DZEN:
         if _MD_LINK_RE.search(text):
             violations.append("dzen_markdown_links_forbidden")
-        if strict_length and not (3000 <= len(text) <= 5500):
+        if strict_length and not (2800 <= len(text) <= 5600):
             violations.append(f"dzen_length_out_of_range:{len(text)}")
         if "## " not in text:
             violations.append("dzen_missing_h2_headings")
@@ -368,18 +414,26 @@ def validate_draft(
             violations.append("dzen_missing_visual_marker")
         if len(draft.visuals) < 2:
             violations.append(f"dzen_insufficient_visuals:{len(draft.visuals)}")
+        violations.extend(check_dzen_editorial_quality(text, draft))
 
     elif draft.channel == ChannelType.TELEGRAM:
-        violations.extend(check_telegram_html_budget(text, max_len=TELEGRAM_CAPTION_MAX_LEN))
-        if strict_length and len(draft.body.strip()) < 450:
-            violations.append(f"telegram_body_too_short:{len(draft.body.strip())}")
+        max_len = TELEGRAM_TEXT_MAX_LEN if draft.post_format == "text" else TELEGRAM_CAPTION_MAX_LEN
+        violations.extend(check_telegram_html_budget(text, max_len=max_len))
+        if strict_length:
+            min_len = 900 if draft.post_format == "text" else 420
+            if len(draft.body.strip()) < min_len:
+                violations.append(f"telegram_body_too_short:{len(draft.body.strip())}")
+        if draft.title and not re.search(r"[А-Яа-яЁё]{3,}", draft.title):
+            violations.append("title_not_localized_to_russian")
 
     elif draft.channel == ChannelType.VK:
         violations.extend(check_vk_formatting(text))
-        if strict_length and not (1000 <= len(text) <= 1900):
+        if strict_length and not (950 <= len(text) <= 2100):
             violations.append(f"vk_length_out_of_range:{len(text)}")
         if draft.poll_options and not (2 <= len(draft.poll_options) <= 4):
             violations.append(f"vk_poll_options_count:{len(draft.poll_options)}")
+        if draft.title and not re.search(r"[А-Яа-яЁё]{3,}", draft.title):
+            violations.append("title_not_localized_to_russian")
 
     return ValidationResult(
         ok=len(violations) == 0,

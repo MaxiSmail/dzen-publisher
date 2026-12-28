@@ -2,22 +2,24 @@ name: Telegram AI Channel Auto Poster
 
 on:
   schedule:
-    # Ежедневный пост в канал @neuro_tech2026 в 06:00 UTC (09:00 МСК)
-    - cron: '0 6 * * *'
-    # Короткое 9:16 видео с озвучкой по Вт и Пт в 14:00 UTC (17:00 МСК)
-    - cron: '0 14 * * 2,5'
-    # Полезный документ-шпаргалка по Ср и Вс в 14:00 UTC (17:00 МСК)
-    - cron: '0 14 * * 3,0'
+    # Синхронная выжимка + промпт по свежему выпуску Дзена (Пн, Ср, Пт, Вс в 10:30 UTC / 13:30 МСК)
+    - cron: '30 10 * * 1,3,5,0'
+    # Самостоятельный развёрнутый текстовый разбор во Вт в 09:00 UTC (12:00 МСК)
+    - cron: '0 9 * * 2'
+    # Красивая PDF-шпаргалка в Чт в 10:00 UTC (13:00 МСК)
+    - cron: '0 10 * * 4'
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Режим: post (статья/карточка), goodies (файл-шпаргалка) или video (9:16 ролик)'
+        description: 'Режим: post (sync/авто), sync (по выпуску Дзена), text (разбор текстом), photo (пост с иллюстрацией), goodies (PDF-шпаргалка)'
         required: true
         type: choice
         options:
           - post
+          - sync
+          - text
+          - photo
           - goodies
-          - video
         default: post
 
 jobs:
@@ -41,7 +43,6 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r "Программирование/Проект Автопостинг Telegram/scripts/requirements.txt"
           playwright install --with-deps chromium
-          sudo apt-get update && sudo apt-get install -y ffmpeg
 
       - name: Run Telegram Autoposter
         env:
@@ -58,9 +59,11 @@ jobs:
           cd "Программирование/Проект Автопостинг Telegram/scripts"
           MODE="${INPUT_MODE:-}"
           if [ -z "$MODE" ]; then
-            if [ "$SCHEDULE_CRON" = "0 14 * * 2,5" ]; then
-              MODE="video"
-            elif [ "$SCHEDULE_CRON" = "0 14 * * 3,0" ]; then
+            if [ "$SCHEDULE_CRON" = "30 10 * * 1,3,5,0" ]; then
+              MODE="sync"
+            elif [ "$SCHEDULE_CRON" = "0 9 * * 2" ]; then
+              MODE="text"
+            elif [ "$SCHEDULE_CRON" = "0 10 * * 4" ]; then
               MODE="goodies"
             else
               MODE="post"
@@ -69,7 +72,7 @@ jobs:
           echo "Режим Telegram-канала @neuro_tech2026: $MODE"
           python main.py --mode "$MODE"
 
-      - name: Commit updated history & topic memory
+      - name: Commit updated history, sync issue & topic memory
         shell: bash
         continue-on-error: true
         run: |
@@ -80,6 +83,7 @@ jobs:
             "Программирование/Проект Автопостинг Telegram/scripts/posted_history.json"
             "Программирование/Проект Автопостинг Telegram/scripts/goodies_history.json"
             "Программирование/Проект Автопостинг Telegram/scripts/analytics_history.json"
+            "Программирование/neuro_core/data/latest_issue.json"
             "Программирование/neuro_core/data/topic_memory.json"
           )
           for p in "${files[@]}"; do
@@ -88,7 +92,7 @@ jobs:
             fi
           done
           if ! git diff --cached --quiet; then
-            git commit -m "chore: update telegram history, analytics & topic memory [skip ci]"
+            git commit -m "chore: update telegram history, sync issue & topic memory [skip ci]"
             if ! git push; then
               git pull --rebase -X theirs --autostash origin "${GITHUB_REF_NAME:-main}" || (git checkout --ours "Программирование/neuro_core/data/topic_memory.json" && git add "Программирование/neuro_core/data/topic_memory.json" && GIT_EDITOR=true git rebase --continue)
               git push

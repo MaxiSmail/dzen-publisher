@@ -6,7 +6,7 @@ from bs4 import BeautifulSoup
 
 import config
 from neuro_core.models import ScoutItem
-from neuro_core.scout import Scout
+from neuro_core.scout import Scout, get_rubric_for_date
 from neuro_core.topic_memory import TopicMemory
 
 
@@ -44,9 +44,11 @@ def _scout_item_to_article_dict(item: ScoutItem) -> Dict[str, Any]:
         "title": item.title,
         "link": item.url,
         "content": item.summary or "; ".join(item.facts),
+        "full_text": item.full_text or item.summary,
         "source": item.source,
         "facts": item.facts,
         "keywords": item.keywords,
+        "rubric": item.rubric or get_rubric_for_date(),
         "score": item.score,
         "scout_item": item,
     }
@@ -54,14 +56,15 @@ def _scout_item_to_article_dict(item: ScoutItem) -> Dict[str, Any]:
 
 def fetch_latest_unposted_article(
     *,
+    rubric: Optional[str] = None,
     sources_override: Optional[list[ScoutItem | dict[str, Any]]] = None,
     topic_memory: Optional[TopicMemory] = None,
     history_file: Optional[Path] = None,
     enable_gemini_grounding: bool = False,
 ) -> Optional[Dict[str, Any]]:
     """
-    Отбирает лучший свежий материал через мульти-источниковый neuro_core.Scout
-    (RSS + GitHub + Hacker News + Product Hunt) с фильтрацией по TopicMemory и posted_history.json.
+    Отбирает лучший материал для широкой аудитории через neuro_core.Scout
+    (курируемые RSS + полный парсинг текста + рубрикатор недели) с фильтрацией по TopicMemory.
     """
     memory = topic_memory or TopicMemory(config.TOPIC_MEMORY_FILE)
     target_history = Path(history_file) if history_file else config.HISTORY_FILE
@@ -70,22 +73,15 @@ def fetch_latest_unposted_article(
     scout = Scout(topic_memory=memory)
     candidates = scout.discover(
         limit=5,
+        rubric=rubric,
         sources_override=sources_override,
         enable_gemini_grounding=enable_gemini_grounding,
         deduplicate=True,
     )
     if not candidates:
-        print("Новых необработанных статей не найдено.")
+        print("Новых необработанных материалов не найдено.")
         return None
 
     best = candidates[0]
-    print(f"Скаут выбрал лучший материал (score={best.score}, source={best.source}): '{best.title}' ({best.url})")
+    print(f"Скаут выбрал материал [{best.rubric}] (score={best.score}, source={best.source}): '{best.title}'")
     return _scout_item_to_article_dict(best)
-
-
-if __name__ == "__main__":
-    article = fetch_latest_unposted_article()
-    if article:
-        print("Успех:", article["title"], f"[{article['source']}]")
-    else:
-        print("Ничего не найдено.")

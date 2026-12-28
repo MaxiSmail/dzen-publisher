@@ -1,4 +1,4 @@
-"""Shared Pydantic data contracts for «НейроСети 2026»."""
+"""Shared Pydantic data contracts for «НейроСети 2027»."""
 
 from __future__ import annotations
 
@@ -7,6 +7,8 @@ from enum import Enum
 from typing import Any
 
 from pydantic import BaseModel, Field
+
+from neuro_core.config_shared import BRAND_NAME
 
 
 def utc_now_iso() -> str:
@@ -49,27 +51,29 @@ class TopicRecord(BaseModel):
 
 
 class ScoutItem(BaseModel):
-    """Normalized candidate trend/tool returned by Scout."""
+    """Normalized candidate trend/tool returned by Scout with deep-fetched full text."""
 
     title: str
     url: str
     source: str
     summary: str = ""
+    full_text: str = ""
     facts: list[str] = Field(default_factory=list)
     score: float = 0.0
     keywords: list[str] = Field(default_factory=list)
     published_at: str | None = None
     language: str = "ru"
+    rubric: str = "tool_review"
 
 
 class VisualSpec(BaseModel):
-    """Specification for a rendered HTML/CSS card, diagram, carousel slide, or FLUX photo."""
+    """Specification for a rendered editorial illustration, infographic, or carousel slide."""
 
     kind: VisualKind
     title: str
     subtitle: str = ""
-    badge: str = "НейроСети 2026"
-    theme: ThemeMode = ThemeMode.DARK
+    badge: str = Field(default_factory=lambda: BRAND_NAME)
+    theme: ThemeMode = ThemeMode.LIGHT
     bullets: list[str] = Field(default_factory=list)
     steps: list[str] = Field(default_factory=list)
     code_snippet: str = ""
@@ -93,14 +97,39 @@ class EditorialDraft(BaseModel):
     tags: list[str] = Field(default_factory=list)
     source_url: str = ""
     source_title: str = ""
+    dzen_article_url: str = ""
+    rubric: str = "tool_review"
+    post_format: str = "photo"  # telegram: "photo" | "text" | "pdf_guide"; vk: "single_image" | "carousel"
     topic_key: str = ""
     keywords: list[str] = Field(default_factory=list)
     image_prompt: str = ""
     visuals: list[VisualSpec] = Field(default_factory=list)
     poll_question: str = ""
     poll_options: list[str] = Field(default_factory=list)
+    ready_prompt: str = ""
+    takeaways: list[str] = Field(default_factory=list)
     critic_notes: list[str] = Field(default_factory=list)
     model_used: str = ""
+
+
+class SyncIssue(BaseModel):
+    """Unified cross-platform editorial issue tying Dzen -> Telegram -> VK to one topic and exact URL."""
+
+    issue_id: str
+    rubric: str = "tool_review"
+    title: str
+    dzen_url: str = ""
+    source_url: str = ""
+    summary: str = ""
+    content: str = ""
+    ready_prompt: str = ""
+    takeaways: list[str] = Field(default_factory=list)
+    tags: list[str] = Field(default_factory=list)
+    keywords: list[str] = Field(default_factory=list)
+    image_prompt: str = ""
+    published_at: str = Field(default_factory=utc_now_iso)
+    telegram_published: bool = False
+    vk_published: bool = False
 
 
 class ValidationResult(BaseModel):
@@ -121,7 +150,7 @@ class VisionResult(BaseModel):
 
 
 class VideoSlide(BaseModel):
-    """Single vertical frame + spoken narration segment for 9:16 video generation."""
+    """Legacy 9:16 video slide contract kept for backward compatibility."""
 
     index: int
     kicker: str = ""
@@ -133,10 +162,10 @@ class VideoSlide(BaseModel):
 
 
 class VideoScript(BaseModel):
-    """Complete 9:16 vertical short video script."""
+    """Legacy 9:16 video script contract kept for backward compatibility."""
 
     title: str
     channel: str = "vk"
     slides: list[VideoSlide] = Field(default_factory=list)
-    cta_line: str = "Промпты и шаблоны — в @neuro_tech2026"
+    cta_line: str = "Промпты и разборы — в @neuro_tech2026"
     total_duration_sec: float = 20.0

@@ -39,7 +39,7 @@ def test_dzen_config_and_brain_with_mock_llm(tmp_path):
             "title": "Практический контур автоматизации ИИ-задач в 2026 году",
             "body": body_text,
             "tags": ["нейросети", "автоматизация", "промпты"],
-            "image_prompt": "Minimalist architectural studio desk with brushed aluminum laptop and notebook, natural window daylight, documentary editorial photography",
+            "image_prompt": "Warm editorial magazine illustration in textured paper risograph style, brass compass sorting index cards, cream and terracotta palette, zero text",
             "visuals": [
                 {
                     "kind": "dzen_cover",
@@ -57,7 +57,7 @@ def test_dzen_config_and_brain_with_mock_llm(tmp_path):
     )
 
     def fake_llm(model: str, sys_p: str, usr_p: str) -> str:
-        if "Критик" in sys_p:
+        if "Критик" in sys_p or "шеф-редактор" in sys_p:
             return json.dumps({"approved": True, "issues": []})
         return payload
 

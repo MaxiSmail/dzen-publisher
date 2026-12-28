@@ -1,7 +1,6 @@
 import argparse
 import json
 import sys
-import time
 from pathlib import Path
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -15,8 +14,10 @@ import brain  # noqa: E402
 import image_gen  # noqa: E402
 import parser  # noqa: E402
 import publisher  # noqa: E402
+from neuro_core.editorial import EditorialError  # noqa: E402
+from neuro_core.pdf_guide_builder import build_pdf_from_markdown_pack  # noqa: E402
+from neuro_core.sync_issue import load_latest_issue, mark_issue_published  # noqa: E402
 from neuro_core.topic_memory import TopicMemory  # noqa: E402
-from neuro_core.video_engine import build_default_video_script, render_vertical_video  # noqa: E402
 
 
 def _load_goodies_history() -> list[str]:
@@ -36,23 +37,13 @@ def _save_goodies_history(items: list[str]) -> None:
     )
 
 
-def _describe_pack(pack_path: Path) -> tuple[str, list[str]]:
-    """Извлекает заголовок и первые пункты содержания из Markdown-шпаргалки."""
-    title = pack_path.stem.replace("-", " ").title()
-    headings: list[str] = []
-    for line in pack_path.read_text(encoding="utf-8").splitlines():
-        stripped = line.strip()
-        if stripped.startswith("# ") and title == pack_path.stem.replace("-", " ").title():
-            title = stripped[2:].strip()
-        elif stripped.startswith("## "):
-            headings.append(stripped[3:].strip())
-    return title, headings[:4]
-
-
 def run_goodies_drop(*, pack_override: Path | None = None) -> bool:
-    """Публикует готовый документ-шпаргалку с промптами прямо в Telegram-канал (@neuro_tech2026)."""
+    """
+    Верстает журнальную PDF-шпаргалку с готовыми промптами (НЕ сырой .md!)
+    и публикует её прямо в Telegram-канал с живой подводкой.
+    """
     print("=" * 60)
-    print(f"ПУБЛИКАЦИЯ ДОКУМЕНТА-ШПАРГАЛКИ В TELEGRAM-КАНАЛ ({config.TELEGRAM_CHAT_ID})")
+    print(f"ПУБЛИКАЦИЯ ЖУРНАЛЬНОЙ PDF-ШПАРГАЛКИ В TELEGRAM ({config.TELEGRAM_CHAT_ID})")
     print("=" * 60)
 
     packs = sorted(config.GOODIES_DIR.glob("*.md")) if config.GOODIES_DIR.is_dir() else []
@@ -69,185 +60,204 @@ def run_goodies_drop(*, pack_override: Path | None = None) -> bool:
             remaining = packs
         chosen = remaining[0]
 
-    title, sections = _describe_pack(chosen)
-    bullets_html = "\n".join(f"• {sec}" for sec in sections) if sections else "• Проверенные системные промпты и шаблоны"
-    caption = (
-        f"📎 <b>Шпаргалка канала: {title}</b>\n\n"
-        f"Забирайте готовый файл прямо здесь — внутри рабочие шаблоны для копирования:\n"
-        f"{bullets_html}\n\n"
-        f"Сохраняйте документ в Избранное, чтобы не потерять.\n\n"
-        f"{config.MONETIZATION_CTA}\n"
-        f"#шпаргалка #промпты #нейросети #автоматизация"
+    from neuro_core.art_director import ArtDirector
+
+    banner_tmp = config.IMAGE_DIR / f"pdf_banner_{chosen.stem}.png"
+    banner_path = None
+    try:
+        director = ArtDirector()
+        banner_path, _ = director.generate_raw_scene(
+            f"Vivid sunlit studio photography for a practical AI guide: {chosen.stem.replace('-', ' ')}, warm golden light, crisp depth of field, clean aesthetic, zero text",
+            banner_tmp,
+            target_size=(1120, 640),
+        )
+    except Exception:
+        banner_path = None
+
+    pdf_out = config.PDF_OUTPUT_DIR / f"{chosen.stem}.pdf"
+    pdf_path, title, sections = build_pdf_from_markdown_pack(chosen, pdf_out, banner_image_path=banner_path)
+    if banner_tmp.exists():
+        try:
+            banner_tmp.unlink()
+        except Exception:
+            pass
+
+    bullets_html = (
+        "\n".join(f"• {sec}" for sec in sections[:4])
+        if sections
+        else "• Проверенные рабочие шаблоны, которые можно копировать и подставлять под свои задачи"
     )
-    reply_markup = publisher.build_bot_reply_markup()
-    ok = publisher.publish_document_to_telegram(chosen, caption, reply_markup=reply_markup)
+    caption = (
+        f"📄 <b>Гайд недели: {title}</b>\n\n"
+        f"Собрал в один аккуратный PDF — <i>удобно открыть прямо с телефона и копировать готовые формулировки</i>. Внутри:\n"
+        f"{bullets_html}\n\n"
+        f"{config.MONETIZATION_CTA}\n"
+        f"#гайд #промпты #нейросети"
+    )
+    reply_markup = publisher.build_bot_reply_markup("📖 Больше разборов в Дзене", url=config.DZEN_URL)
+    ok = publisher.publish_document_to_telegram(pdf_path, caption, reply_markup=reply_markup)
     if ok and not pack_override:
         sent = _load_goodies_history()
         if chosen.name not in sent:
             sent.append(chosen.name)
             _save_goodies_history(sent)
-        analytics.record_post_event(f"Документ: {title}", ["шпаргалка", "промпты"], config.TELEGRAM_URL)
+        analytics.record_post_event(f"PDF-гайд: {title}", ["гайд", "промпты"], config.TELEGRAM_URL)
     return ok
 
 
-def run_video_drop(*, offline_tts: bool = False) -> bool:
-    """Генерирует короткое вертикальное видео 9:16 с озвучкой и публикует его прямо в Telegram-канал."""
-    print("=" * 60)
-    print(f"ПУБЛИКАЦИЯ КОРОТКОГО 9:16 ВИДЕО В TELEGRAM-КАНАЛ ({config.TELEGRAM_CHAT_ID})")
-    print("=" * 60)
+def _publish_generated_post(post_data: dict, *, source_link: str, memory: TopicMemory, is_sync: bool = False) -> bool:
+    post_format = post_data.get("post_format") or "photo"
+    dzen_url = post_data.get("dzen_article_url") or config.DZEN_URL
+    btn_label = "📖 Читать полный разбор в Дзене" if post_data.get("dzen_article_url") else "📖 Разборы в Дзене"
+    reply_markup = publisher.build_bot_reply_markup(btn_label, url=dzen_url)
 
-    memory = TopicMemory(config.TOPIC_MEMORY_FILE)
-    memory.ingest_legacy_posted_history(config.HISTORY_FILE, channel="telegram")
-
-    article = parser.fetch_latest_unposted_article(
-        topic_memory=memory,
-        enable_gemini_grounding=bool(config.GEMINI_API_KEY),
-    )
-    topic_title = article["title"] if article else "Практический пайплайн автоматизации с ИИ в 2026 году"
-    source_url = article["link"] if article else config.DZEN_URL
-    summary = (article.get("summary") or "") if article else ""
-
-    points = [
-        line.strip("•-* ").strip()[:110]
-        for line in summary.splitlines()
-        if len(line.strip()) >= 20
-    ][:3]
-    if len(points) < 3:
-        points = [
-            "Разбираем реальный инструмент и задачу без воды",
-            "Применяем структурированный системный промпт и автопроверку",
-            "Встраиваем связку в ежедневный рабочий процесс за 15 минут",
-        ]
-
-    script = build_default_video_script(title=topic_title[:90], points=points, channel="telegram")
-    ts = time.strftime("%Y%m%d_%H%M%S")
-    mp4_path = config.VIDEO_DIR / f"tg_short_{ts}.mp4"
-    meta = render_vertical_video(script, mp4_path, offline_tts=offline_tts)
-
-    caption = (
-        f"🎬 <b>Видео-разбор: {topic_title[:110]}</b>\n\n"
-        f"Короткий пошаговый разбор ({int(round(float(meta.get('duration_sec', 20))))} сек) — "
-        f"главное по теме и алгоритм внедрения.\n\n"
-        f"{config.MONETIZATION_CTA}\n"
-        f"#видео #нейросети #автоматизация #ai2026"
-    )
-    reply_markup = publisher.build_bot_reply_markup()
-    ok = publisher.publish_video_to_telegram(mp4_path, caption, reply_markup=reply_markup)
-    if ok:
-        if article and article.get("link"):
-            history = parser.load_history()
-            if article["link"] not in history:
-                history.append(article["link"])
-                parser.save_history(history)
-        memory.record(
-            title=topic_title,
-            url=source_url,
-            keywords=["видео", "нейросети", "автоматизация"],
-            channel="telegram",
+    image_path = None
+    if post_format == "text":
+        print("\n[3/4] Формат выпуска: развёрнутый текстовый разбор/шпаргалка (без навязанной карточки).")
+        success = publisher.publish_text_to_telegram(
+            post_data["formatted_text"],
+            reply_markup=reply_markup,
         )
-        analytics.record_post_event(f"Видео: {topic_title}", ["видео", "нейросети"], source_url)
-    if mp4_path.exists():
+    else:
         try:
-            mp4_path.unlink()
-        except Exception:
-            pass
-    return ok
+            image_path, _backend = image_gen.generate_image(
+                post_data["image_prompt"],
+                title=post_data.get("title", ""),
+                visuals=post_data.get("visuals"),
+            )
+        except Exception as e:
+            print(f"🛑 Стоп-кран визуала Telegram: {e}")
+            publisher.send_admin_notification(
+                f"Не удалось сгенерировать качественную иллюстрацию для поста «{post_data.get('title')}»: {e}",
+                success=False,
+            )
+            return False
 
-
-def run_autopilot():
-    print("=" * 60)
-    print(f"ЗАПУСК АВТОНОМНОГО Telegram-ПОСТИНГА (канал: {config.TELEGRAM_CHAT_ID})")
-    print("=" * 60)
-
-    memory = TopicMemory(config.TOPIC_MEMORY_FILE)
-    memory.ingest_legacy_posted_history(config.HISTORY_FILE, channel="telegram")
-
-    # 1. Сбор лучшего свежего материала через Scout + TopicMemory
-    article = parser.fetch_latest_unposted_article(
-        topic_memory=memory,
-        enable_gemini_grounding=bool(config.GEMINI_API_KEY),
-    )
-    if not article:
-        print("Завершение работы: свежих новостей не найдено.")
-        return
-
-    print(f"\n[1/4] Обработка новости: {article['title']}")
-
-    # 2. Мультиагентная генерация текста поста и карточки/промпта
-    try:
-        post_data = brain.generate_post_from_article(article, topic_memory=memory)
-    except Exception as e:
-        print(f"Ошибка на этапе ИИ-генерации: {e}")
-        return
-
-    print("\n[2/4] Текст поста сгенерирован и проверен.")
-
-    # 3. Генерация визуала (брендированная карточка / 16:9 иллюстрация + Vision Gate)
-    try:
-        image_path, image_url = image_gen.generate_image(
-            post_data["image_prompt"],
-            title=post_data.get("title", ""),
-            visuals=post_data.get("visuals"),
+        print("\n[3/4] Журнальная иллюстрация готова и прошла Vision-проверку.")
+        success = publisher.publish_to_telegram(
+            post_data["formatted_text"],
+            image_path,
+            reply_markup=reply_markup,
         )
-    except Exception as e:
-        print(f"Ошибка генерации картинки: {e}")
-        return
-
-    print("\n[3/4] Изображение сгенерировано и прошло Vision-проверку.")
-
-    # 4. Публикация в Telegram строго единым sendPhoto (с inline-кнопкой на Дзен)
-    reply_markup = publisher.build_bot_reply_markup()
-    success = publisher.publish_to_telegram(
-        post_data["formatted_text"],
-        image_path,
-        image_url=image_url,
-        reply_markup=reply_markup,
-    )
 
     if success:
-        history = parser.load_history()
-        if article["link"] and article["link"] not in history:
-            history.append(article["link"])
-            parser.save_history(history)
+        if source_link:
+            history = parser.load_history()
+            if source_link not in history:
+                history.append(source_link)
+                parser.save_history(history)
 
         memory.record(
-            title=post_data.get("title") or article["title"],
-            url=article["link"],
+            title=post_data.get("title") or "",
+            url=source_link or dzen_url,
             keywords=post_data.get("keywords") or post_data.get("tags") or [],
             channel="telegram",
             topic_key=post_data.get("topic_key"),
         )
-        analytics.record_post_event(post_data.get("title", ""), post_data.get("tags", []), article["link"])
+        analytics.record_post_event(post_data.get("title", ""), post_data.get("tags", []), dzen_url)
+
+        if is_sync:
+            mark_issue_published("telegram", path=config.LATEST_ISSUE_FILE)
 
         if image_path and Path(image_path).exists():
             try:
                 Path(image_path).unlink()
             except Exception:
                 pass
-        print("\n[4/4] Цикл завершен успешно! Новость опубликована единым sendPhoto и учтена в TopicMemory.")
-    else:
-        print("\nОшибка на этапе публикации.")
+        print("\n[4/4] Пост успешно опубликован в Telegram!")
+    return success
+
+
+def run_autopilot(*, force_format: str | None = None, sync_only: bool = False) -> bool:
+    print("=" * 60)
+    print(f"ЗАПУСК TELEGRAM-АВТОПИЛОТА {config.BRAND_NAME} ({config.TELEGRAM_CHAT_ID})")
+    print("=" * 60)
+
+    memory = TopicMemory(config.TOPIC_MEMORY_FILE)
+    memory.ingest_legacy_posted_history(config.HISTORY_FILE, channel="telegram")
+
+    # 1. Приоритет: синхронный выпуск из Дзена (единая тема + точная ссылка на статью)
+    latest_issue = load_latest_issue(config.LATEST_ISSUE_FILE)
+    if latest_issue and not latest_issue.telegram_published:
+        print(f"\n[1/4] Синхронизация со свежим выпуском Дзена: '{latest_issue.title}' ({latest_issue.dzen_url})")
+        try:
+            post_data = brain.generate_post_from_sync_issue(
+                latest_issue,
+                post_format=force_format,
+                topic_memory=memory,
+                strict_stop_gate=True,
+            )
+        except EditorialError as exc:
+            print(f"🛑 СТОП-КРАН КАЧЕСТВА Telegram (sync): {exc}")
+            publisher.send_admin_notification(
+                f"Стоп-кран качества отменил синхронный пост Telegram по теме «{latest_issue.title}»:\n{exc}",
+                success=False,
+            )
+            return False
+        return _publish_generated_post(
+            post_data,
+            source_link=latest_issue.source_url or latest_issue.dzen_url,
+            memory=memory,
+            is_sync=True,
+        )
+
+    if sync_only:
+        print("Нового неопубликованного синхронного выпуска Дзена нет (режим sync_only).")
+        return True
+
+    # 2. Самостоятельная живая заметка/шпаргалка в межвыпускной день (через Scout + рубрикатор)
+    article = parser.fetch_latest_unposted_article(
+        topic_memory=memory,
+        enable_gemini_grounding=bool(config.GEMINI_API_KEY),
+    )
+    if not article:
+        print("Свежих достойных материалов не найдено.")
+        return False
+
+    print(f"\n[1/4] Самостоятельный пост по теме: {article['title']}")
+    try:
+        post_data = brain.generate_post_from_article(
+            article,
+            post_format=force_format,
+            topic_memory=memory,
+            strict_stop_gate=True,
+        )
+    except EditorialError as exc:
+        print(f"🛑 СТОП-КРАН КАЧЕСТВА Telegram: {exc}")
+        publisher.send_admin_notification(
+            f"Стоп-кран качества отменил пост Telegram по теме «{article['title']}»:\n{exc}",
+            success=False,
+        )
+        return False
+
+    return _publish_generated_post(
+        post_data,
+        source_link=article.get("link") or "",
+        memory=memory,
+        is_sync=False,
+    )
 
 
 def main(argv: list[str] | None = None) -> None:
-    arg_parser = argparse.ArgumentParser(description="Telegram Autoposter («НейроСети 2026»)")
+    arg_parser = argparse.ArgumentParser(description=f"Telegram Autoposter ({config.BRAND_NAME})")
     arg_parser.add_argument(
         "--mode",
-        choices=("post", "goodies", "video", "auto"),
+        choices=("post", "sync", "goodies", "text", "photo", "auto"),
         default="post",
-        help="Режим публикации: post (статья/карточка), goodies (файл-шпаргалка), video (9:16 ролик), auto",
+        help="Режим: post/auto (sync с Дзеном или заметка), sync (только по выпуску Дзена), goodies (PDF-шпаргалка), text/photo",
     )
     args = arg_parser.parse_args(argv)
     if args.mode == "goodies":
         ok = run_goodies_drop()
-        if not ok:
-            sys.exit(1)
-    elif args.mode == "video":
-        ok = run_video_drop()
-        if not ok:
-            sys.exit(1)
+    elif args.mode == "sync":
+        ok = run_autopilot(sync_only=True)
+    elif args.mode in ("text", "photo"):
+        ok = run_autopilot(force_format=args.mode)
     else:
-        run_autopilot()
+        ok = run_autopilot()
+
+    if not ok:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

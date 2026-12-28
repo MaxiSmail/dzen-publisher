@@ -45,9 +45,9 @@ def test_zero_pollinations_and_avoid_in_channel_scripts():
 def test_github_workflows_valid_and_compliant():
     wf_dir = REPO_ROOT / ".github" / "workflows"
     expected_crons = {
-        "dzen_publisher.yml": ["0 10 * * 1,3,5,0"],
-        "telegram_autopilot.yml": ["0 6 * * *", "0 14 * * 2,5", "0 14 * * 3,0"],
-        "vk_publisher.yml": ["0 7 * * *"],
+        "dzen_publisher.yml": ["0 9 * * 1,3,5,0"],
+        "telegram_autopilot.yml": ["30 10 * * 1,3,5,0", "0 9 * * 2", "0 10 * * 4"],
+        "vk_publisher.yml": ["30 11 * * 1,3,5,0"],
         "telegram_weekly_analytics.yml": ["0 6 * * 1"],
     }
 
@@ -72,16 +72,18 @@ def test_github_workflows_valid_and_compliant():
     assert "TELEGRAM_ADMIN_CHAT_ID" in vk_raw
     assert "TELEGRAM_LEAD_BOT_USERNAME" in vk_raw
     assert "playwright install --with-deps chromium" in vk_raw
-    assert "ffmpeg" in vk_raw
+    assert "latest_issue.json" in vk_raw
 
     tg_raw = (wf_dir / "telegram_autopilot.yml").read_text(encoding="utf-8")
     assert "playwright install --with-deps chromium" in tg_raw
     assert 'TELEGRAM_CHANNEL_ID: "@neuro_tech2026"' in tg_raw
     assert "goodies_history.json" in tg_raw
+    assert "latest_issue.json" in tg_raw
     assert "topic_memory.json" in tg_raw
 
     dzen_raw = (wf_dir / "dzen_publisher.yml").read_text(encoding="utf-8")
     assert "TELEGRAM_LEAD_BOT_USERNAME" in dzen_raw
+    assert "latest_issue.json" in dzen_raw
     assert "topic_memory.json" in dzen_raw
     assert "archive/*.json" in dzen_raw
 

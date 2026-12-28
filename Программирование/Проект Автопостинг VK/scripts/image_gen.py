@@ -10,38 +10,38 @@ if hasattr(sys.stderr, "reconfigure"):
 
 import config  # noqa: E402
 from neuro_core.art_director import ArtDirector, build_clean_flux_prompt  # noqa: E402
+from neuro_core.config_shared import BRAND_NAME  # noqa: E402
 from neuro_core.models import ChannelType, EditorialDraft, ThemeMode, VisualKind, VisualSpec  # noqa: E402
 from neuro_core.vision_gate import VisionCallable  # noqa: E402
 
 
 def generate_image(
     prompt: str,
-    topic_keyword: str = "technology",
+    topic_keyword: str = "editorial",
     *,
     title: str = "",
     use_remote_apis: bool = True,
     require_vision_llm: bool = False,
     vision_fn: Optional[VisionCallable] = None,
     http_session: Any | None = None,
+    square: bool = True,
 ) -> tuple[Path, str]:
-    """
-    Генератор 16:9 обложек для ВКонтакте через neuro_core.ArtDirector
-    (Cloudflare FLUX.1 -> HF -> Gemini Imagen -> локальная HTML-карточка fallback)
-    с обязательной Vision-проверкой. Строго без водяных знаков и негативных префиксов.
-    """
-    print(f"Генерация обложки для VK: '{prompt[:60]}...'")
-    clean_prompt = build_clean_flux_prompt(f"{prompt} ({topic_keyword})")
+    """Генератор журнальной обложки для ВКонтакте (Leonardo Lucid Origin / FLUX.2 Dev + Vision Gate)."""
+    print(f"Генерация журнальной обложки для VK: '{prompt[:60]}...'")
+    clean_prompt = build_clean_flux_prompt(prompt)
     seed = random.randint(1, 1000000)
     output_path = config.IMAGE_DIR / f"vk_post_{seed}.png"
+    target_size = (1080, 1080) if square else (1280, 720)
 
     director = ArtDirector(http_session=http_session, vision_fn=vision_fn)
     path, backend = director.generate_16x9_cover(
         clean_prompt,
         output_path,
-        title_fallback=title or prompt[:70] or "НейроСети 2026",
-        subtitle_fallback="Практика ИИ и автоматизации • VK",
+        title_fallback=title or prompt[:70] or BRAND_NAME,
+        subtitle_fallback="",
         use_remote_apis=use_remote_apis,
         require_vision_llm=require_vision_llm,
+        target_size=target_size,
     )
     print(f"✅ Обложка VK готова ({backend}): {path}")
     return path, backend
@@ -56,15 +56,18 @@ def generate_carousel_images(
     vision_fn: Optional[VisionCallable] = None,
 ) -> list[Path]:
     """
-    Рендерит серию визуалов VK (до 4 шт. 1080x1080): тематическая FLUX-иллюстрация + слайды карусели
-    в стиле Linear/Vercel/Habr Pro через neuro_core.ArtDirector + Vision Gate.
+    Рендерит визуалы VK в зависимости от формата выпуска:
+    - single_image: 1 сильная квадратная журнальная иллюстрация 1080x1080 (Leonardo / FLUX.2 Dev).
+    - carousel: 1 журнальная иллюстрация + 2 воздушных слайда в стиле Т—Ж (без шаблонов и обрубков).
     """
     target_dir = Path(output_dir) if output_dir else config.IMAGE_DIR
     target_dir.mkdir(parents=True, exist_ok=True)
 
-    title = str(post_data.get("title") or "НейроСети 2026").strip()
+    title = str(post_data.get("title") or BRAND_NAME).strip()
     image_prompt = str(post_data.get("image_prompt") or "").strip()
+    post_format = str(post_data.get("post_format") or "carousel")
     raw_visuals = post_data.get("visuals") or []
+
     flux_specs: list[VisualSpec] = []
     carousel_specs: list[VisualSpec] = []
 
@@ -92,75 +95,61 @@ def generate_carousel_images(
             VisualSpec(
                 kind=VisualKind.FLUX_PHOTO,
                 title=title,
-                subtitle="Тематическая иллюстрация",
-                badge="НейроСети 2026 • vk.com/neuro_tech2026",
+                badge=BRAND_NAME,
                 flux_scene=image_prompt,
-                theme=ThemeMode.DARK,
+                theme=ThemeMode.LIGHT,
                 width=1080,
                 height=1080,
             )
         )
 
-    if len(carousel_specs) < 2:
-        carousel_specs = [
-            VisualSpec(
-                kind=VisualKind.VK_CAROUSEL,
-                title=title,
-                subtitle="Практический разбор инструмента",
-                badge="НейроСети 2026 • vk.com/neuro_tech2026",
-                bullets=[
-                    "Реальные сценарии для работы и бизнеса",
-                    "Пошаговая схема внедрения",
-                    "Проверенный промпт без воды",
-                ],
-                slide_index=1,
-                slide_total=3,
-                theme=ThemeMode.DARK,
-                width=1080,
-                height=1080,
-            ),
-            VisualSpec(
-                kind=VisualKind.VK_CAROUSEL,
-                title="Алгоритм настройки",
-                subtitle="Три шага к стабильному результату",
-                badge="НейроСети 2026 • vk.com/neuro_tech2026",
-                steps=[
-                    "Сформулируйте роль, контекст и ограничения выхода",
-                    "Перенесите промпт-шаблон в рабочий пайплайн",
-                    "Проверьте факты и формат перед публикацией",
-                ],
-                slide_index=2,
-                slide_total=3,
-                theme=ThemeMode.LIGHT,
-                width=1080,
-                height=1080,
-            ),
-            VisualSpec(
-                kind=VisualKind.VK_CAROUSEL,
-                title="Шпаргалки, файлы и видео",
-                subtitle="Дополнительные материалы канала",
-                badge="НейроСети 2026 • vk.com/neuro_tech2026",
-                bullets=[
-                    "Документы с готовыми промптами и короткие видео — в Telegram @neuro_tech2026",
-                    "Подробные статьи и схемы — в Дзене dzen.ru/neuro_hacks_ai",
-                ],
-                footer_cta="Плюшки и видео — t.me/neuro_tech2026",
-                slide_index=3,
-                slide_total=3,
-                theme=ThemeMode.DARK,
-                width=1080,
-                height=1080,
-            ),
-        ]
+    if post_format == "single_image":
+        specs = flux_specs[:1]
+    else:
+        if len(carousel_specs) < 2:
+            carousel_specs = [
+                VisualSpec(
+                    kind=VisualKind.VK_CAROUSEL,
+                    title=title,
+                    subtitle="Главное за 30 секунд",
+                    badge=BRAND_NAME,
+                    bullets=[
+                        "Живой рабочий сценарий без лишней теории",
+                        "Честные плюсы и реальные ограничения",
+                        "Готовый шаблон, который работает с первого раза",
+                    ],
+                    slide_index=1,
+                    slide_total=2,
+                    theme=ThemeMode.LIGHT,
+                    width=1080,
+                    height=1080,
+                ),
+                VisualSpec(
+                    kind=VisualKind.VK_CAROUSEL,
+                    title="Полный разбор и промпты",
+                    subtitle="Материалы по этой теме",
+                    badge=BRAND_NAME,
+                    bullets=[
+                        "Готовый промпт в 1 клик и разборы — Telegram @neuro_tech2026",
+                        "Подробная статья с примерами — Дзен dzen.ru/neuro_hacks_ai",
+                    ],
+                    footer_cta="Telegram: @neuro_tech2026",
+                    slide_index=2,
+                    slide_total=2,
+                    theme=ThemeMode.DARK,
+                    width=1080,
+                    height=1080,
+                ),
+            ]
 
-    max_cards = 4 - len(flux_specs)
-    carousel_specs = carousel_specs[:max_cards]
-    total_cards = len(carousel_specs)
-    carousel_specs = [
-        s.model_copy(update={"slide_index": idx, "slide_total": total_cards})
-        for idx, s in enumerate(carousel_specs, start=1)
-    ]
-    specs = [*flux_specs, *carousel_specs][:4]
+        max_cards = 3 - len(flux_specs)
+        carousel_specs = carousel_specs[:max(max_cards, 2)]
+        total_cards = len(carousel_specs)
+        carousel_specs = [
+            s.model_copy(update={"slide_index": idx, "slide_total": total_cards, "badge": BRAND_NAME})
+            for idx, s in enumerate(carousel_specs, start=1)
+        ]
+        specs = [*flux_specs, *carousel_specs][:4]
 
     draft = EditorialDraft(
         channel=ChannelType.VK,
@@ -176,5 +165,5 @@ def generate_carousel_images(
         use_remote_apis=use_remote_apis,
         require_vision_llm=require_vision_llm,
     )
-    print(f"✅ Сгенерирована карусель VK: {len(paths)} слайд(ов)")
+    print(f"✅ Сгенерированы визуалы VK ({post_format}): {len(paths)} шт.")
     return paths

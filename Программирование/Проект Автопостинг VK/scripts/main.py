@@ -17,9 +17,10 @@ import config  # noqa: E402
 import brain  # noqa: E402
 import image_gen  # noqa: E402
 import publisher  # noqa: E402
-import video_clips_generator  # noqa: E402
+from neuro_core.editorial import EditorialError  # noqa: E402
 from neuro_core.models import ScoutItem  # noqa: E402
 from neuro_core.scout import Scout  # noqa: E402
+from neuro_core.sync_issue import load_latest_issue, mark_issue_published  # noqa: E402
 from neuro_core.topic_memory import TopicMemory, normalize_title, normalize_url  # noqa: E402
 
 
@@ -46,10 +47,6 @@ def save_history(history: list, history_file: Optional[Path] = None) -> None:
 
 
 def migrate_and_extract_seen(history: list) -> tuple[list[dict[str, Any]], set[str], set[str]]:
-    """
-    Мигрирует устаревший posted_history.json (list[str | dict]) в структурированный формат
-    без потери ранее сохранённых URL и заголовков.
-    """
     normalized_entries: list[dict[str, Any]] = []
     seen_urls: set[str] = set()
     seen_keys: set[str] = set()
@@ -109,7 +106,6 @@ def record_vk_history(
     keywords: Optional[list[str]] = None,
     topic_key: Optional[str] = None,
 ) -> None:
-    """Обновляет posted_history.json (мигрируя legacy list[str]) и TopicMemory."""
     raw_history = load_history(history_file)
     entries, seen_urls, seen_keys = migrate_and_extract_seen(raw_history)
 
@@ -151,10 +147,6 @@ def find_latest_unadapted_dzen_archive(
     archive_dir: Optional[Path] = None,
     history_file: Optional[Path] = None,
 ) -> Optional[dict[str, Any]]:
-    """
-    Проверяет локальный архив Дзена (.agents/skills/dzen_publisher/scripts/archive/*.json),
-    закоммиченный из dzen_publisher.yml, чтобы адаптировать свежую статью для VK без зависимости от RSS.
-    """
     target_dir = Path(archive_dir) if archive_dir else config.DZEN_ARCHIVE_DIR
     if not target_dir.is_dir():
         return None
@@ -186,6 +178,8 @@ def find_latest_unadapted_dzen_archive(
             "archive_key": archive_key,
             "title": title,
             "content": content,
+            "published_url": str(payload.get("published_url") or "https://dzen.ru/neuro_hacks_ai"),
+            "rubric": str(article.get("rubric") or "tool_review"),
             "tags": list(article.get("tags") or []),
             "source_url": src_url,
             "file": str(json_file),
@@ -193,28 +187,13 @@ def find_latest_unadapted_dzen_archive(
     return None
 
 
-def _publish_vk_post_with_visuals(
-    post_data: dict[str, Any],
-    *,
-    use_carousel: bool = True,
-) -> bool:
-    image_paths: list[Path] = []
-    if use_carousel:
-        try:
-            image_paths = image_gen.generate_carousel_images(post_data)
-        except Exception as exc:
-            print(f"⚠️ Ошибка генерации карусели VK ({exc}); пробуем одиночную обложку...")
-
-    if not image_paths:
-        try:
-            cover, _ = image_gen.generate_image(
-                post_data["image_prompt"],
-                title=post_data.get("title", ""),
-            )
-            if cover:
-                image_paths = [cover]
-        except Exception as e:
-            print(f"Ошибка вызова генератора обложки: {e}")
+def _publish_vk_post_with_visuals(post_data: dict[str, Any]) -> bool:
+    try:
+        image_paths = image_gen.generate_carousel_images(post_data)
+    except Exception as exc:
+        print(f"🛑 Стоп-кран визуала VK: {exc}")
+        publisher.send_vk_admin_alert(f"🛑 Стоп-кран визуала VK: не удалось подготовить картинки ({exc}).")
+        return False
 
     poll_q = post_data.get("poll_question")
     poll_opts = post_data.get("poll_options")
@@ -235,6 +214,55 @@ def _publish_vk_post_with_visuals(
     return success
 
 
+def run_mode_sync(
+    *,
+    issue_file: Optional[Path] = None,
+    history_file: Optional[Path] = None,
+    topic_memory: Optional[TopicMemory] = None,
+    llm_fn=None,
+) -> bool:
+    """Публикует в VK нативный пост строго по свежему синхронному выпуску Дзена (latest_issue.json)."""
+    target_issue_file = Path(issue_file) if issue_file else config.LATEST_ISSUE_FILE
+    issue = load_latest_issue(target_issue_file)
+    if not issue or issue.vk_published:
+        return False
+
+    print(f"\n--- СИНХРОНИЗАЦИЯ VK СО СВЕЖИМ ВЫПУСКОМ ДЗЕНА: '{issue.title}' ({issue.dzen_url}) ---")
+    target_history = Path(history_file) if history_file else config.HISTORY_FILE
+    memory = topic_memory or TopicMemory(config.TOPIC_MEMORY_FILE)
+    memory.ingest_legacy_posted_history(target_history, channel="vk")
+
+    try:
+        post_data = brain.adapt_sync_issue_to_vk(
+            issue,
+            topic_memory=memory,
+            llm_fn=llm_fn,
+            strict_stop_gate=True,
+        )
+    except EditorialError as exc:
+        print(f"🛑 СТОП-КРАН КАЧЕСТВА VK (sync): {exc}")
+        publisher.send_vk_admin_alert(
+            f"🛑 Стоп-кран качества отменил синхронный пост VK по теме «{issue.title}»:\n{exc}"
+        )
+        return False
+
+    success = _publish_vk_post_with_visuals(post_data)
+    if success:
+        mark_issue_published("vk", path=target_issue_file)
+        record_vk_history(
+            url=issue.source_url or issue.dzen_url,
+            key=f"sync_issue:{issue.issue_id}",
+            title=issue.title,
+            mode="sync",
+            history_file=target_history,
+            topic_memory=memory,
+            keywords=issue.keywords or issue.tags,
+            topic_key=post_data.get("topic_key"),
+        )
+        print("✅ Синхронная публикация в VK успешно завершена!")
+    return success
+
+
 def run_mode_own_rss(
     *,
     sources_override: Optional[list[ScoutItem | dict[str, Any]]] = None,
@@ -242,7 +270,7 @@ def run_mode_own_rss(
     history_file: Optional[Path] = None,
     llm_fn=None,
 ) -> bool:
-    print("\n--- ЗАПУСК ПУБЛИКАЦИИ VK ПО МУЛЬТИИСТОЧНИКОВОМУ SCOUT ---")
+    print("\n--- ЗАПУСК ПУБЛИКАЦИИ VK ПО SCOUT + РУБРИКАТОРУ ---")
     target_history = Path(history_file) if history_file else config.HISTORY_FILE
     memory = topic_memory or TopicMemory(config.TOPIC_MEMORY_FILE)
     memory.ingest_legacy_posted_history(target_history, channel="vk")
@@ -255,7 +283,7 @@ def run_mode_own_rss(
         deduplicate=True,
     )
     if not candidates:
-        print("Свежих необработанных новостей для VK не найдено.")
+        print("Свежих достойных тем для VK не найдено.")
         return False
 
     best = candidates[0]
@@ -263,28 +291,35 @@ def run_mode_own_rss(
         "title": best.title,
         "link": best.url,
         "content": best.summary or "; ".join(best.facts),
+        "full_text": best.full_text or best.summary,
         "source": best.source,
         "facts": best.facts,
         "keywords": best.keywords,
+        "rubric": best.rubric,
         "scout_item": best,
     }
-    print(f"Скаут выбрал материал (score={best.score}, source={best.source}): '{best.title}'")
+    print(f"Скаут выбрал тему [{best.rubric}] (score={best.score}): '{best.title}'")
 
     try:
         post_data = brain.generate_post_from_rss(
             selected_article,
             topic_memory=memory,
             llm_fn=llm_fn,
+            strict_stop_gate=True,
         )
+    except EditorialError as exc:
+        print(f"🛑 СТОП-КРАН КАЧЕСТВА VK: {exc}")
+        publisher.send_vk_admin_alert(f"🛑 Стоп-кран качества отменил пост VK по теме «{best.title}»:\n{exc}")
+        return False
     except Exception as e:
         print(f"ИИ-генерация VK-поста провалилась: {e}")
         return False
 
-    success = _publish_vk_post_with_visuals(post_data, use_carousel=True)
+    success = _publish_vk_post_with_visuals(post_data)
     if success:
         record_vk_history(
             url=best.url,
-            key=best.url,
+            key=best.url or best.title,
             title=post_data.get("title") or best.title,
             mode="own_rss",
             history_file=target_history,
@@ -292,7 +327,7 @@ def run_mode_own_rss(
             keywords=post_data.get("keywords") or best.keywords,
             topic_key=post_data.get("topic_key"),
         )
-        print("Публикация VK с каруселью и опросом успешно завершена!")
+        print("✅ Публикация VK успешно завершена!")
     return success
 
 
@@ -309,24 +344,26 @@ def run_mode_dzen_adaptation(
     memory = topic_memory or TopicMemory(config.TOPIC_MEMORY_FILE)
     memory.ingest_legacy_posted_history(target_history, channel="vk")
 
-    # 1. Приоритет: локальный архив Дзена (надежный CI handoff без SSO)
     archived = find_latest_unadapted_dzen_archive(archive_dir=archive_dir, history_file=target_history)
     if archived:
-        print(f"Обнаружена свежая статья в локальном архиве Дзена: '{archived['title']}'")
+        print(f"Обнаружена свежая статья в архиве Дзена: '{archived['title']}'")
         try:
             post_data = brain.adapt_dzen_article_to_vk(
                 archived["title"],
-                archived["content"][:3500],
-                dzen_url="https://dzen.ru/neuro_hacks_ai",
+                archived["content"][:3600],
+                dzen_url=archived.get("published_url") or "https://dzen.ru/neuro_hacks_ai",
+                rubric=archived.get("rubric") or "tool_review",
                 keywords=archived["tags"],
                 topic_memory=memory,
                 llm_fn=llm_fn,
+                strict_stop_gate=True,
             )
-        except Exception as e:
-            print(f"ИИ-адаптация статьи Дзена провалилась: {e}")
+        except EditorialError as exc:
+            print(f"🛑 СТОП-КРАН КАЧЕСТВА VK (archive): {exc}")
+            publisher.send_vk_admin_alert(f"🛑 Стоп-кран качества отменил адаптацию Дзена в VK:\n{exc}")
             return False
 
-        success = _publish_vk_post_with_visuals(post_data, use_carousel=True)
+        success = _publish_vk_post_with_visuals(post_data)
         if success:
             record_vk_history(
                 url=archived["source_url"],
@@ -338,40 +375,37 @@ def run_mode_dzen_adaptation(
                 keywords=archived["tags"],
                 topic_key=post_data.get("topic_key"),
             )
-            print("Публикация адаптированной статьи Дзена (из архива) во ВКонтакте завершена!")
+            print("✅ Адаптированная статья Дзена опубликована в VK!")
         return success
 
-    # 2. Резерв: RSS Дзена
-    print(f"Новых неадаптированных статей в локальном архиве нет. Проверяем RSS Дзена: {config.DZEN_CHANNEL_RSS}...")
+    # Резерв: RSS Дзена
     try:
         feed = feedparser.parse(config.DZEN_CHANNEL_RSS)
-    except Exception as e:
-        print(f"Ошибка парсинга RSS Дзена: {e}")
+    except Exception:
         feed = None
 
     if feed and getattr(feed, "entries", None):
         latest_entry = feed.entries[0]
         link = latest_entry.get("link", "")
         title = latest_entry.get("title", "")
-        summary_raw = latest_entry.get("summary", "") or latest_entry.get("description", "") or latest_entry.get("content", "")
+        summary_raw = latest_entry.get("summary", "") or latest_entry.get("description", "")
         _, seen_urls, seen_keys = migrate_and_extract_seen(load_history(target_history))
 
         if link and normalize_url(link) not in seen_urls and link not in seen_keys:
-            content_clean = clean_html(summary_raw)
-            print(f"Обнаружена новая статья в RSS Дзена для адаптации: '{title}'")
             try:
                 post_data = brain.adapt_dzen_article_to_vk(
                     title,
-                    content_clean[:3000],
+                    clean_html(summary_raw)[:3000],
                     dzen_url=link,
                     topic_memory=memory,
                     llm_fn=llm_fn,
+                    strict_stop_gate=True,
                 )
-            except Exception as e:
-                print(f"ИИ-адаптация RSS-статьи Дзена провалилась: {e}")
+            except EditorialError as exc:
+                publisher.send_vk_admin_alert(f"🛑 Стоп-кран качества отменил пост VK (RSS Дзена):\n{exc}")
                 return False
 
-            success = _publish_vk_post_with_visuals(post_data, use_carousel=True)
+            success = _publish_vk_post_with_visuals(post_data)
             if success:
                 record_vk_history(
                     url=link,
@@ -385,73 +419,12 @@ def run_mode_dzen_adaptation(
                 )
             return success
 
-    # 3. Автоматический переход на свежие материалы Scout
-    print("Лента Дзена пуста или все статьи уже адаптированы. Переключаемся на Scout (own_rss)...")
     return run_mode_own_rss(
         sources_override=sources_override,
         topic_memory=memory,
         history_file=target_history,
         llm_fn=llm_fn,
     )
-
-
-def run_mode_video(
-    *,
-    archive_dir: Optional[Path] = None,
-    history_file: Optional[Path] = None,
-    topic_memory: Optional[TopicMemory] = None,
-    sources_override: Optional[list[ScoutItem | dict[str, Any]]] = None,
-    offline_tts: bool = False,
-) -> bool:
-    """Генерирует вертикальное видео 9:16 (MP4) и публикует клип на стену VK."""
-    print("\n--- ЗАПУСК ГЕНЕРАЦИИ И ПУБЛИКАЦИИ ВЕРТИКАЛЬНОГО ВИДЕО VK (9:16) ---")
-    target_history = Path(history_file) if history_file else config.HISTORY_FILE
-    memory = topic_memory or TopicMemory(config.TOPIC_MEMORY_FILE)
-
-    topic_title = "Практические промпты и ИИ-пайплайны 2026"
-    source_url = ""
-    key = ""
-
-    archived = find_latest_unadapted_dzen_archive(archive_dir=archive_dir, history_file=target_history)
-    if archived:
-        topic_title = archived["title"]
-        key = f"video:{archived['archive_key']}"
-    else:
-        scout = Scout(topic_memory=memory)
-        items = scout.discover(limit=3, sources_override=sources_override, deduplicate=True)
-        if items:
-            topic_title = items[0].title
-            source_url = items[0].url
-            key = f"video:{items[0].url}"
-
-    video_info = video_clips_generator.generate_vk_clip_video(
-        topic_title,
-        offline_tts=offline_tts,
-    )
-    mp4_path = Path(video_info["mp4_path"])
-    caption = (
-        f"🎬 {video_info['title']}\n\n"
-        "Короткий практический разбор по шагам. "
-        "Шпаргалки, документы промптов и видео публикуем в Telegram-канале @neuro_tech2026: https://t.me/neuro_tech2026\n"
-        "Подробные статьи — в Дзене: https://dzen.ru/neuro_hacks_ai\n\n"
-        "#нейросети #автоматизация #промпты #vkклипы"
-    )
-    success = publisher.publish_to_vk(
-        caption,
-        video_path=mp4_path,
-        video_title=video_info["title"],
-    )
-    if success:
-        record_vk_history(
-            url=source_url,
-            key=key or f"video:{topic_title[:40]}",
-            title=video_info["title"],
-            mode="video",
-            history_file=target_history,
-            topic_memory=memory,
-            keywords=video_info.get("tags"),
-        )
-    return success
 
 
 def run_mode_auto(
@@ -463,9 +436,20 @@ def run_mode_auto(
     llm_fn=None,
 ) -> bool:
     """
-    Умный режим auto: сначала проверяет свежую неадаптированную статью из Дзена (локальный архив),
-    иначе подбирает лучший свежий материал через Scout.
+    Синхронный режим auto:
+    1) Сначала проверяет свежий синхронный выпуск Дзена (latest_issue.json).
+    2) Затем проверяет локальный архив Дзена.
+    3) Иначе подбирает свежий материал через Scout + рубрикатор.
     """
+    issue = load_latest_issue(config.LATEST_ISSUE_FILE)
+    if issue and not issue.vk_published and archive_dir is None:
+        return run_mode_sync(
+            issue_file=config.LATEST_ISSUE_FILE,
+            history_file=history_file,
+            topic_memory=topic_memory,
+            llm_fn=llm_fn,
+        )
+
     archived = find_latest_unadapted_dzen_archive(archive_dir=archive_dir, history_file=history_file)
     if archived:
         return run_mode_dzen_adaptation(
@@ -484,23 +468,26 @@ def run_mode_auto(
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Автопостинг сообщества ВКонтакте на базе ИИ")
+    parser = argparse.ArgumentParser(description=f"Автопостинг сообщества ВКонтакте ({config.BRAND_NAME})")
     parser.add_argument(
         "--mode",
-        choices=["auto", "own_rss", "dzen_adaptation", "video"],
+        choices=["auto", "sync", "own_rss", "dzen_adaptation"],
         default="auto",
-        help="Режим работы: auto, own_rss, dzen_adaptation или video",
+        help="Режим: auto, sync (по свежему выпуску Дзена), own_rss, dzen_adaptation",
     )
     args = parser.parse_args()
 
-    if args.mode == "auto":
-        run_mode_auto()
+    if args.mode == "sync":
+        ok = run_mode_sync()
     elif args.mode == "own_rss":
-        run_mode_own_rss()
+        ok = run_mode_own_rss()
     elif args.mode == "dzen_adaptation":
-        run_mode_dzen_adaptation()
-    elif args.mode == "video":
-        run_mode_video()
+        ok = run_mode_dzen_adaptation()
+    else:
+        ok = run_mode_auto()
+
+    if not ok:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

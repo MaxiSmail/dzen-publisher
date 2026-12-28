@@ -35,7 +35,7 @@ def _build_vk_llm(title: str):
     assert len(body) >= 1000
 
     def fake_llm(model: str, sys_p: str, usr_p: str) -> str:
-        if "Критик" in sys_p:
+        if "Критик" in sys_p or "шеф-редактор" in sys_p:
             return json.dumps({"approved": True, "issues": []})
         return json.dumps(
             {
@@ -44,7 +44,7 @@ def _build_vk_llm(title: str):
                 "tags": ["нейросети", "автоматизация", "промпты"],
                 "poll_question": "Какой формат шаблонов внедряете в первую очередь?",
                 "poll_options": ["Автоматизация отчётов", "Код-ревью и тесты", "Контент-пайплайны", "Пока изучаю"],
-                "image_prompt": "Minimalist studio desk with brushed aluminum laptop and notebook, natural daylight, editorial photography",
+                "image_prompt": "Warm editorial magazine illustration in textured paper risograph style, brass compass sorting index cards on warm cream surface, terracotta and slate blue accents, zero text",
                 "visuals": [
                     {"kind": "vk_carousel", "title": title, "bullets": ["Шаг 1", "Шаг 2"], "slide_index": 1, "slide_total": 2},
                     {"kind": "vk_carousel", "title": "Готовый промпт", "steps": ["Роль", "Формат", "Контроль"], "slide_index": 2, "slide_total": 2},
@@ -68,6 +68,7 @@ def test_vk_brain_and_carousel_generation(tmp_path):
                 "link": "https://example.com/local-ai",
                 "content": "Практический разбор интеграции Python и LLM.",
             },
+            vk_format="carousel",
             topic_memory=mem,
             llm_fn=_build_vk_llm("Локальная автоматизация ИИ-процессов"),
         )
@@ -77,7 +78,7 @@ def test_vk_brain_and_carousel_generation(tmp_path):
         assert ">>>" not in text
         assert "<b>" not in text
 
-        slides = img_gen.generate_carousel_images(post, output_dir=tmp_path)
+        slides = img_gen.generate_carousel_images(post, output_dir=tmp_path, use_remote_apis=False)
         assert 2 <= len(slides) <= 4
         for s in slides:
             with Image.open(s) as im:
@@ -196,7 +197,6 @@ def test_vk_main_history_migration_dzen_handoff_and_video(tmp_path, monkeypatch)
     with ChannelContext(VK_SCRIPTS) as ctx:
         vk_main = ctx.import_mod("main")
         vk_pub = ctx.import_mod("publisher")
-        vk_video = ctx.import_mod("video_clips_generator")
         mem = TopicMemory(tmp_path / "mem.json")
 
         published_calls: list[dict] = []
@@ -217,22 +217,26 @@ def test_vk_main_history_migration_dzen_handoff_and_video(tmp_path, monkeypatch)
         )
         assert ok is True
         assert len(published_calls) == 1
-        assert len(published_calls[0]["images"]) >= 2
+        assert len(published_calls[0]["images"]) >= 1
 
         updated = json.loads(hist_file.read_text(encoding="utf-8"))
         assert len(updated) == 2
         assert updated[0]["url"] == "https://habr.com/ru/articles/1105220/"
         assert updated[1]["key"] == "dzen_archive:post_20261213_100000"
 
-        # Проверка генерации реального 9:16 MP4 ролика
-        video_res = vk_video.generate_vk_clip_video(
-            "Проверка MP4 клипа VK",
-            output_mp4=tmp_path / "clip.mp4",
-            offline_tts=True,
+        # Проверка генерации журнальной PDF-шпаргалки вместо сырого .md и видео 9:16
+        from neuro_core.pdf_guide_builder import build_pdf_from_guide_dict
+
+        pdf_out = build_pdf_from_guide_dict(
+            {
+                "title": "Шпаргалка недели",
+                "intro": "Короткий практический гайд.",
+                "sections": [{"heading": "Разбор переписки", "when": "После созвона", "prompt": "Собери список задач."}],
+            },
+            tmp_path / "guide.pdf",
         )
-        mp4 = Path(video_res["mp4_path"])
-        assert mp4.is_file()
-        assert mp4.stat().st_size > 10_000
+        assert pdf_out.is_file()
+        assert pdf_out.stat().st_size > 10_000
 
 
 def test_vk_adapt_dzen_with_dzen_in_topic_memory_does_not_degrade_critic(tmp_path):
@@ -246,7 +250,7 @@ def test_vk_adapt_dzen_with_dzen_in_topic_memory_does_not_degrade_critic(tmp_pat
     editor_calls: list[str] = []
 
     def tracking_llm(model: str, sys_p: str, usr_p: str) -> str:
-        if "Критик" in sys_p:
+        if "Критик" in sys_p or "шеф-редактор" in sys_p:
             critic_calls.append(usr_p)
         else:
             editor_calls.append(usr_p)
@@ -341,15 +345,15 @@ def test_vk_carousel_enrichment_fills_sparse_llm_slides() -> None:
         {"kind": "vk_carousel", "title": "Состав репозитория", "text": "Основные компоненты"},
         {"kind": "vk_carousel", "title": "Как внедрить цикл", "points": ["Шаг А", "Шаг Б"]},
     ]
-    visuals = _normalize_visuals(raw, ChannelType.VK, "Loop Engineering", body)
-    assert len(visuals) == 3
-    for idx, v in enumerate(visuals, start=1):
+    visuals = _normalize_visuals(raw, ChannelType.VK, "Loop Engineering", body, post_format="carousel")
+    carousel_only = [v for v in visuals if v.kind.value == "vk_carousel"]
+    assert len(carousel_only) == 3
+    for idx, v in enumerate(carousel_only, start=1):
         assert v.slide_index == idx
         assert v.slide_total == 3
         assert v.width == 1080 and v.height == 1080
-        assert v.subtitle
         assert bool(v.bullets or v.steps or v.code_snippet)
-    assert visuals[2].bullets == ["Шаг А", "Шаг Б"]
+    assert carousel_only[2].bullets == ["Шаг А", "Шаг Б"]
 
 
 def test_vk_upload_single_wall_photo_retries_on_missing_server_or_hash(tmp_path, monkeypatch):

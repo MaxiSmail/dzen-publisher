@@ -14,6 +14,39 @@ import telegram_notifier
 from neuro_core.editorial import parse_dzen_blocks
 from neuro_core.validator import sanitize_dzen_markdown_links
 
+LAST_PUBLISHED_URL: str = ""
+
+
+def _extract_published_article_url(page, title: str = "") -> str:
+    """Извлекает точную ссылку опубликованной статьи Дзена (/a/...) после публикации."""
+    fallback = f"https://dzen.ru/{getattr(config, 'CHANNEL_SLUG', 'neuro_hacks_ai')}"
+    try:
+        cur_url = str(getattr(page, "url", "") or "")
+        if "dzen.ru/a/" in cur_url:
+            return cur_url.split("?")[0]
+
+        # Проверяем ссылки на самой странице студии/публикаций
+        hrefs = page.evaluate(
+            """() => Array.from(document.querySelectorAll('a[href]')).map(a => ({
+                href: a.href || '',
+                text: (a.innerText || '').trim()
+            }))"""
+        )
+        if isinstance(hrefs, list):
+            title_low = (title or "").strip().lower()[:30]
+            for item in hrefs:
+                href = str(item.get("href") or "")
+                txt = str(item.get("text") or "").lower()
+                if "dzen.ru/a/" in href and title_low and title_low in txt:
+                    return href.split("?")[0]
+            for item in hrefs:
+                href = str(item.get("href") or "")
+                if "dzen.ru/a/" in href:
+                    return href.split("?")[0]
+    except Exception:
+        pass
+    return fallback
+
 
 def type_humanlike(page, text: str):
     """
@@ -390,6 +423,10 @@ def publish_to_dzen(
 
             time.sleep(6.0)
             print("Публикация успешно завершена!")
+
+            global LAST_PUBLISHED_URL
+            LAST_PUBLISHED_URL = _extract_published_article_url(page, article_data.get("title", ""))
+            print(f"🔗 URL опубликованной статьи Дзена: {LAST_PUBLISHED_URL}")
 
             screenshot_path = config.BASE_DIR / "latest_publication.png"
             page.screenshot(path=str(screenshot_path))

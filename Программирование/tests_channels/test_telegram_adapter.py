@@ -41,24 +41,20 @@ def test_telegram_scout_and_brain_budget(tmp_path):
     ]
 
     def fake_llm(model: str, sys_p: str, usr_p: str) -> str:
-        if "Критик" in sys_p:
+        if "Критик" in sys_p or "шеф-редактор" in sys_p:
             return json.dumps({"approved": True, "issues": []})
         return json.dumps(
             {
-                "title": "MCP-агент для автоматизации API на Python",
+                "title": "Как за 3 минуты разобрать рабочий чат в чёткий список задач",
                 "body": (
-                    "<b>MCP-агент для автоматизации API на Python</b>\n\n"
-                    "Инструмент переводит рутинные запросы в воспроизводимые шаги со строгой JSON-схемой и проверкой ошибок.\n\n"
-                    "<b>Рабочий сценарий:</b>\n"
-                    "1. Опишите входные параметры и таймауты.\n"
-                    "2. Запустите промпт-шаблон:\n"
-                    "<code>Роль: Python-инженер. Задача: оберни вызов API в retry-функцию со схемой Pydantic без внешних фреймворков.</code>\n\n"
-                    "Такой подход убирает случайные падения в продакшене.\n"
-                    "#промпты #автоматизация #нейросети"
+                    "<b>Как за 3 минуты разобрать рабочий чат в чёткий список задач</b>\n\n"
+                    "Проверил на утреннем созвоне: вместо получаса перелистывания переписки задал нейросети строгую схему (Цель, Задачи, Ответственный, Срок).\n\n"
+                    "Минус — длинный чат на 3 темы лучше делить на части.\n\n"
+                    "<code>Ты — руководитель проекта. Разбери переписку ниже на цель, задачи до 5 пунктов, сроки и открытые вопросы. Ничего не выдумывай.</code>\n\n"
+                    "#промпты #нейросети #работа"
                 ),
-                "tags": ["промпты", "автоматизация", "нейросети"],
-                "image_prompt": "Minimalist architectural studio desk with brushed aluminum laptop and notebook, soft daylight, editorial photography",
-                "visuals": [{"kind": "tg_card", "title": "MCP-агент на Python", "steps": ["Схема", "Retry", "Тест"]}],
+                "tags": ["промпты", "нейросети", "работа"],
+                "image_prompt": "Warm editorial magazine illustration in risograph style, paper chat bubbles transforming into a clean checklist on warm cream canvas, terracotta accents, zero text",
             },
             ensure_ascii=False,
         )
@@ -75,7 +71,7 @@ def test_telegram_scout_and_brain_budget(tmp_path):
         assert picked is not None
         assert picked["link"] == "https://github.com/example/mcp-agent"
 
-        post = brain.generate_post_from_article(picked, topic_memory=mem, llm_fn=fake_llm)
+        post = brain.generate_post_from_article(picked, post_format="photo", topic_memory=mem, llm_fn=fake_llm)
         caption = post["formatted_text"]
         assert len(caption) <= 1024
         assert not check_telegram_html_budget(caption, max_len=1024)
