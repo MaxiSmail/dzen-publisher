@@ -322,5 +322,17 @@
     "link": "https://habr.com/ru/articles/1126226/?utm_campaign=1126226&utm_source=habrahabr&utm_medium=rss",
     "views": 0,
     "forwards": 0
+  },
+  {
+    "timestamp": 1798653729,
+    "title": "Как быстро очистить и проанализировать Excel‑таблицы с помощью нейросети",
+    "tags": [
+      "Excel",
+      "нейросети",
+      "автоматизация"
+    ],
+    "link": "https://dzen.ru/neuro_hacks_ai",
+    "views": 0,
+    "forwards": 0
   }
 ]
